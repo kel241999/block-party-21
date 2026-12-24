@@ -50,7 +50,7 @@ class Sim {
   hd(p, t = p.t) { return hyp(p.x - this.hoop(t), p.z); }                   // distance to the rim they shoot at
   has(p, id) { return p.on !== null && p.on.id === id; }
   holds(p) { return this.B.k === 'held' && this.B.p === p; }
-  down(p) { const k = p.st.k; return k === 'fall' || k === 'shoved' || k === 'stum'; }
+  down(p) { const k = p.st.k; return k === 'fall' || k === 'doze' || k === 'shoved' || k === 'stum'; }
   near(x, z, t, skip) { let b = null, m = 1e9; for (const p of this.S[t]) { if (p === skip) continue; const d = hyp(p.x - x, p.z - z); if (d < m) { m = d; b = p; } } return { p: b, d: m }; }
   open(p) { const n = this.near(p.x, p.z, 1 - p.t); return clamp((n.d - .9) / 2.6); }
   top(p) { return (5.35 + 3.05 * this.q(p, 'spd')) * p.M.spd * (.8 + .2 * clamp(p.stam * 3)); }
@@ -314,7 +314,7 @@ class Sim {
       const a = P[i], b = P[j], dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz) || .01;
       const R = a.rad * a.M.size + b.rad * b.M.size;
       if (d < R + .7 && a.t !== b.t) this.auras(a, b, dx / d, dz / d, d);
-      if (d >= R || Math.abs(a.y - b.y) > 1.1 || a.st.k === 'fin' || b.st.k === 'fin' || a.st.k === 'fall' || b.st.k === 'fall' || a.M.ghost || b.M.ghost || a.M.over || b.M.over || a.st.m === 'nutmeg' || b.st.m === 'nutmeg') continue;
+      if (d >= R || Math.abs(a.y - b.y) > 1.1 || a.st.k === 'fin' || b.st.k === 'fin' || a.st.k === 'fall' || b.st.k === 'fall' || a.M.ghost || b.M.ghost || a.M.over || b.M.over || a.M.slip || b.M.slip || a.st.m === 'nutmeg' || b.st.m === 'nutmeg') continue;
       const nx = dx / d, nz = dz / d, wa = a.st.k === 'stone' || a.st.k === 'shoot' && a.y > .05 ? 1e5 : this.mass(a) * (a.st.k === 'scr' ? 3 : 1), wb = b.st.k === 'stone' || b.st.k === 'shoot' && b.y > .05 ? 1e5 : this.mass(b) * (b.st.k === 'scr' ? 3 : 1);
       const o = R - d; let ka = wb / (wa + wb); const rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
       if (a.t !== b.t) {                                                       // he's beaten: slide by him instead of bouncing off
@@ -404,12 +404,13 @@ class Sim {
   armR(o) { return .60 + .55 * this.q(o, 'stl') + (o.ht - 1.98) * .5 + Math.min(2, o.M.reach * .6); }
   /* chance a man in the lane gets a hand on it. k: how far off the line he is, 0 right on it */
   cutP(p, o, k, d) {
+    if (p.M.eyes) return 0;
     const pas = this.q(p, 'pas'), lv = this.user < 0 ? 1 : this.cpu(o) ? [.55, .85, 1.1, 1.3][this.lv.def] : [1.25, 1.1, 1, .9][this.lv.def];
     return clamp((.20 + .58 * this.q(o, 'stl') + .20 * this.q(o, 'diq')) * (1 - .52 * pas) * (1.2 - .8 * k) * (o.st.k === 'steal' ? 1.6 : 1) * (.8 + Math.min(.5, d * .035)) * lv + (o.M.reach ? .3 : 0), 0, .95);
   }
   /* how far off it can go, in metres: bad passers, long passes, a hand in his face, and throwing it across his body */
   wild(p, q) {
-    if (p.fire > 0 || this.has(p, 'portal')) return .02; const d = hyp(q.x - p.x, q.z - p.z), pas = this.q(p, 'pas'), n = this.near(p.x, p.z, 1 - p.t).d, turn = Math.cos(Math.atan2(q.z - p.z, q.x - p.x) - p.f) < -.2 ? .3 : 0;
+    if (p.fire > 0 || p.M.eyes || this.has(p, 'portal')) return .02; const d = hyp(q.x - p.x, q.z - p.z), pas = this.q(p, 'pas'), n = this.near(p.x, p.z, 1 - p.t).d, turn = Math.cos(Math.atan2(q.z - p.z, q.x - p.x) - p.f) < -.2 ? .3 : 0;
     return (1.06 - pas) * (.10 + .040 * d) * (1 + clamp(1.5 - n) * .9 + turn + clamp(hyp(p.vx, p.vz) / 8) * .35);
   }
   /* 0 wide open, 1 it's getting picked */
@@ -486,7 +487,7 @@ class Sim {
 
   /* ---------- defense ---------- */
   /* how far away he can go get somebody's jumper */
-  swatR(p) { return 2.7 + 1.5 * Math.max(0, BP.tall(p)) + .6 * this.q(p, 'blk') + (p.id === this.ctrl ? .5 : 0) + (p.M.long ? 2.4 : 0); }
+  swatR(p) { return 2.7 + 1.5 * Math.max(0, BP.tall(p)) + .6 * this.q(p, 'blk') + (p.id === this.ctrl ? .5 : 0) + (p.M.long ? 2.4 : 0) + (p.M.nono ? 1.6 : 0); }
   /* the man for the job when they're shooting: yours if he's close enough, or else the closest teammate */
   swatMan(me) {
     const o = this.S[1 - me.t].find(q => q.st.k === 'shoot' && !q.st.rel && !q.st.ft); if (!o || this.ph !== 'live') return null;
@@ -536,7 +537,7 @@ class Sim {
     const back = Math.cos(Math.atan2(-dz, -dx) - h.f) < -.2;
     let c = .13 + .36 * st + .1 * this.q(p, 'diq') - .3 * this.q(h, 'drb') - .08 * this.q(h, 'str') + ex + clamp((h.ht - p.ht) * .16, -.03, .05) + (back ? .08 : 0) + (p.M.reach ? .3 : 0) + (h.stam < .2 ? .08 : 0);
     if (this.user >= 0) c *= this.cpu(p) ? [.45, .75, 1, 1.2][this.lv.def] : [1.45, 1.2, 1, .85][this.lv.def];
-    if (p.M.long) c = Math.max(c, (.62 + .22 * st) * (this.cpu(p) ? [.4, .6, .8, .95][this.lv.def] : 1));                 // his hand is already on it
+    if (p.M.long) c = Math.max(c, (.54 + .22 * st) * (this.cpu(p) ? [.4, .6, .8, .95][this.lv.def] : 1));                 // his hand is already on it
     if (p.M.mag) c = Math.max(c, (.55 + .2 * st) * (this.cpu(p) ? [.4, .6, .8, .95][this.lv.def] : 1));                                   // the ball wants to come
     if (this.r.chance(clamp(c, .03, .88))) { this.take(p, h); if (p.M.long) this.reel(p, [h.x, 1 + h.y, h.z]); return; }
     p.sc = .85; p.stuck = Math.max(p.stuck, .28);
@@ -569,7 +570,7 @@ class Sim {
       const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || .01, R = 2.5 + q.M.blkR * .5;
       if (d > R) continue;
       const front = (dx * hx + dz * hz) / d / hl, up = q.st.k === 'jump' ? 1 : .6;
-      const k = clamp(1 - (d - .65) / (R - .65)) * (front > 0 ? 1 : .5) * up * (.5 + .5 * Math.max(this.q(q, 'blk'), this.q(q, 'diq'))) * clamp(1 + (q.ht + q.M.leg - p.ht - p.M.leg) * 1.15, .55, 1.5);
+      const k = clamp(1 - (d - .65) / (R - .65)) * (front > 0 ? 1 : .5) * up * (.5 + .5 * Math.max(this.q(q, 'blk'), this.q(q, 'diq'))) * clamp(1 + (q.ht * Math.min(1, q.M.size) + q.M.leg - p.ht - p.M.leg) * 1.15, .35, 1.5);
       c *= 1 - clamp(k, 0, .95);
     }
     return 1 - c;
@@ -580,8 +581,9 @@ class Sim {
     let T = Y && Y.T ? Y.T - .07 * this.q(p, 'oiq') : (.68 - .15 * this.q(p, 'sho') + (d > 9 ? .05 : 0)) * (hook ? .95 : 1);
     if (this.has(p, 'pop') && this.t - p.caught < 1.3) T = .32; if (this.has(p, 'hood') && val === 1 && !(Y && Y.T)) T = .40; if (o.ft) T = .85;
     const mv = hyp(p.vx, p.vz), away = (p.vx * (this.hoop(p.t) - p.x) - p.vz * p.z) < -1.5, ux = (this.hoop(p.t) - p.x) / (d || 1), uz = -p.z / (d || 1);
-    const s = this.set(p, 'shoot', T + .62, { T, rel: 0, ft: o.ft, gb: o.gb, dud: o.dud, val, hook, ty, d0: d, mv: ty || p.st.k === 'move' && p.st.m === 'step' ? 1 : mv, fade: ty === 'fade' || !ty && (away || mv > 5) });
+    const s = this.set(p, 'shoot', T + .62, { T, rel: 0, ft: o.ft, gb: o.gb, dud: o.dud, val, hook, ty, d0: d, mv: ty || p.st.k === 'move' && p.st.m === 'step' ? 1 : mv, fade: ty === 'fade' || p.M.fade && !o.ft || !ty && (away || mv > 5) });
     if (ty === 'fade') { const l = hyp(o.dir[0], o.dir[1]) || 1, k = 2.5 + .9 * this.q(p, 'ver'); s.push = [o.dir[0] / l * k, o.dir[1] / l * k]; s.side = -uz * o.dir[0] / l + ux * o.dir[1] / l; s.away = -(ux * o.dir[0] + uz * o.dir[1]) / l; }
+    if (p.M.fade && !o.ft && ty !== 'fade') { s.push = [-ux * 2.1, -uz * 2.1]; s.leg1 = 1; }
     if (ty === 'float') { const k = clamp(ux * p.vx + uz * p.vz, 2, 4.4) * clamp((d - .7) / 2.4); s.push = [ux * k, uz * k]; s.lh = (Math.abs(p.z) > .6 ? p.z * dirOf(p.t) < 0 : p.hand < 0) ? 1 : 0; }
     if (ty === 'hk') { const v = -uz * p.vx + ux * p.vz; s.lh = Math.abs(v) > .6 ? v > 0 ? 0 : 1 : p.hand < 0 ? 1 : 0; const k = Math.abs(v) > .6 ? clamp(v, -2.2, 2.2) : 0; s.push = [-uz * k, ux * k]; }
     if (p.id !== this.ctrl || o.auto) s.at = T + this.r.n(this.cpu(p) ? [.092, .072, .060, .048][this.lv.sho] : .061);
@@ -602,7 +604,7 @@ class Sim {
   tickShot(p, dt) {
     const s = p.st, T = s.T, up = s.ft ? .1 : (.26 + .24 * this.q(p, 'ver')) * p.M.jump * (s.ty === 'hk' ? .7 : 1) + (p.M.fly ? .7 : 0);
     const a = T * .42, b = T + .34; p.y = s.t > a && s.t < b ? up * Math.sin(Math.PI * (s.t - a) / (b - a)) : 0;
-    if (s.push && s.t < b) { const k = s.ty === 'fade' ? s.t > a ? 1 : 0 : 1; p.vx = s.push[0] * k; p.vz = s.push[1] * k; }                   // away from his man, or still floating at the rim
+    if (s.push && s.t < b) { const k = s.ty === 'fade' || s.leg1 ? s.t > a ? 1 : 0 : 1; p.vx = s.push[0] * k; p.vz = s.push[1] * k; }                   // away from his man, or still floating at the rim
     if (!s.rel) { if (s.at !== undefined ? s.t >= s.at : s.t >= T + .2) this.release(p); }
     if (s.t >= s.d) { p.y = 0; this.set(p, 'free', 0); }
   }
@@ -654,7 +656,7 @@ class Sim {
     this.heat(b.by, -15); this.e('badlob', { p: b.by, q });
   }
   scored(p, val, how, foul, by, b) {
-    const t = p.t, half = val === 3;
+    const t = p.t, half = val === 3 && !this.bonus;
     if (!(b && b.gb) && this.wins(t, val)) { val = Math.max(0, this.to - 1 - this.score[t]); this.e('cap', { p }); }    // nothing wins it but a Gamebreaker
     this.score[t] += val; p.ss.pts += val; p.ss.fg++;
     const pas = by || (how !== 'put' && how !== 'tip' && p.from && p.from.t === t && p.from !== p && this.t - p.fromT < 3.6 ? p.from : null), green = b && b.grade === 'green';

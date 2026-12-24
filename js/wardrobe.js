@@ -2,7 +2,7 @@
    Each one starts from the look on his card and changes only the clothes, so he's still himself in all of them. */
 (function (BP) {
 'use strict';
-const FITS = BP.FITS = [['reg', 'Regular'], ['warm', 'Warm-ups'], ['gear', 'Full gear'], ['retro', 'Throwback']];
+const FITS = BP.FITS = [['reg', 'Regular'], ['warm', 'Warmups'], ['gear', 'Full gear'], ['retro', 'Retro']];
 /* the same name always gets the same choices */
 const roll = (n, k) => { let h = 7 + k * 131; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ((h ^ h >>> 13) >>> 0) % 1000 / 1000; };
 BP.fitOf = (c, own) => (own && own[c.nick]) || c.look.fit || 'reg';
@@ -18,5 +18,7 @@ BP.dress = (c, fit, team) => {
   }
   return L;
 };
+/* do these two look too much alike? Then the visitors wear white */
+BP.clash = (a, b) => { if (a === b) return true; const p = BP.rgb(a.a), q = BP.rgb(b.a), l = c => c[0] * .3 + c[1] * .59 + c[2] * .11, m = Math.max(...p) - Math.min(...p), n = Math.max(...q) - Math.min(...q), d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return d < .42 || l(p) < .2 && l(q) < .2 && d < .5 && Math.min(m, n) < .3; };
 if (typeof module !== 'undefined') module.exports = BP;
 })(typeof globalThis !== 'undefined' ? globalThis.BP : window.BP);

@@ -57,7 +57,7 @@ S.launch = function (p, o) {
   const one = w => { let n = r.f() * Object.values(w).reduce((a, b) => a + b, 0); for (const k in w) if ((n -= w[k]) <= 0) return k; return Object.keys(w)[0]; };
   const g = o.grade, wing = d < 7 && Math.abs(p.z) > 1 ? 1 : 0; let B = null, q = null, roll = null;
   if (o.made) {
-    const w = one(o.gb ? { swish: 1 } : o.lay ? { bank: 5, kiss: 2.5, roll: 1.6, swish: 1.5 } : g === 'green' ? { swish: 8, kiss: 1.2, bank: wing } : { swish: 2, kiss: 4, roll: 2.6, bank: wing * 1.6 });
+    const w = one(o.gb ? { swish: 1 } : p.M.bank && o.val === 1 && !o.ft && !o.lay ? { bank: 1 } : o.lay ? { bank: 5, kiss: 2.5, roll: 1.6, swish: 1.5 } : g === 'green' ? { swish: 8, kiss: 1.2, bank: wing } : { swish: 2, kiss: 4, roll: 2.6, bank: wing * 1.6 });
     for (let i = 0; i < 16 && !B; i++) { const c = how[w](), t = tryOut(c); if (!t.in || (w === 'swish' ? t.hit : !t.hit || t.on > 1.6)) continue; if (w !== 'roll') { B = c; q = t; } else if (!q || t.on > q.on) { roll = c; q = t; } }
     if (!B && roll) B = roll;
     for (let u = 0; !B; u += .25) { const c = at(0, 0, u); q = tryOut(c); if (q.in || u > 3) B = c; }
@@ -159,14 +159,14 @@ S.swat = function (p, k = 1) {
     if (q.st.k !== 'jump' || q.y < .1) continue;
     const h = tall(q), R = 1 + .55 * blk + .7 * Math.max(0, h) + q.M.blkR; if (d > R) continue;
     const hi = reachOf(q) - reachOf(p);
-    const me = q.id === this.ctrl, c = (.24 + .66 * blk + .08 * this.q(q, 'diq')) * (1 + .55 * h) * (1 - .4 * d / R) * clamp(.72 + hi * .8, .15, 1.35) + (q.M.fly || q.M.blkR > 1 ? .3 : 0);
+    const me = q.id === this.ctrl, c = (.24 + .66 * blk + .08 * this.q(q, 'diq')) * (1 + .55 * h) * (1 - .4 * d / R) * clamp(.72 + hi * .8, .15, 1.35) + (q.M.fly || q.M.blkR > 1 ? .3 : 0) + (q.M.nono ? .2 : 0);
     if (this.r.chance((me ? Math.min(.97, c * 1.1 + .30) * (k < 1 ? .82 + .16 * Math.max(0, h) : 1) : c * k * this.bk(q)) * (p.M.nb ? .16 : 1))) return q; else if (me) q.st.tried = this.t;                 // your own man gets every benefit of the doubt
   }
   return null;
 };
 S.blocked = function (q, p, at) {
   q.ss.blk++; this.charge(q, 22); this.heat(q, 15); this.douse(p); this.heat(p, -30);
-  const s = this.hoop(p.t) > 0 ? -1 : 1, two = q.st.k === 'jump' && q.st.two ? 1 : 0, hard = !two && this.r.chance(.58 + .35 * Math.max(0, tall(q))), a = at || { x: p.x, y: p.y + p.ht * 1.25, z: p.z }, keep = two && this.r.chance(.26 + .20 * this.q(q, 'str') + .18 * Math.max(0, tall(q)));
+  const s = this.hoop(p.t) > 0 ? -1 : 1, two = q.st.k === 'jump' && q.st.two || q.M.keep ? 1 : 0, hard = !two && this.r.chance(.58 + .35 * Math.max(0, tall(q))), a = at || { x: p.x, y: p.y + p.ht * 1.25, z: p.z }, keep = two && this.r.chance(q.M.keep ? .9 : .26 + .20 * this.q(q, 'str') + .18 * Math.max(0, tall(q)));
   if (q.st.k === 'jump') { q.st.hit = { t: q.st.t, x: a.x, y: a.y, z: a.z }; if (!q.st.home) q.st.home = p; }
   if (keep) {                                                                       // both hands on it, and it's coming down with him
     if (p.st.k === 'fin' && !at) { p.st.done = 1; p.vy = 0; } this.e('block', { p: q, q: p, two, keep, late: !!at }); return void this.gain(q, 'blk');

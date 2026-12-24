@@ -1,7 +1,7 @@
 /* What each power does while it is running, how it starts and stops, and the refs who judge all of it. */
 (function (BP) {
 'use strict';
-const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, leg: 0, over: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0, long: 0, mag: 0 };
+const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, leg: 0, over: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0, long: 0, mag: 0, keep: 0, slip: 0, eyes: 0, fade: 0, bank: 0, tear: 0, nono: 0 };
 
 BP.mods = function (G) {
   const P = G.P;

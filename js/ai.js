@@ -17,7 +17,7 @@ AI.think = function (G, p, dt, assist) {
   if (k !== 'free' && k !== 'catch' && k !== 'pass') return;
   if (G.ph === 'dead') return dead(G, p);
   if (p.oop) { const o = p.oop, hx = G.hoop(p.t); go(p, hx + Math.cos(o.a) * o.r0 * .92, Math.sin(o.a) * o.r0 * .92, 1.08, .12); return; }
-  if (!assist) usePower(G, p, dt);
+  if (!assist) usePower(G, p, dt); if (!assist && p.on && BP.useIt && BP.useIt(G, p, dt)) return;
   if (b.k === 'loose') return loose(G, p, assist);
   if (b.k === 'shot') return crash(G, p, assist);
   if (G.poss === p.t) { if (G.holds(p)) { if (!assist) handle(G, p, dt); } else offBall(G, p, dt); }
@@ -260,6 +260,7 @@ function usePower(G, p, dt) {
     case 'stone': case 'portal': case 'blink': case 'red': ok = has && G.B.k === 'held'; break;
     default: ok = w === 'def' ? !off && G.B.k === 'held' && G.hd(H) < 12 : w === 'ball' ? has && front && d < 10 : off && front;
   }
+  if (BP.WHEN && BP.WHEN[id]) ok = BP.WHEN[id](G, p, { off, has, d, front, H, foe });
   if (ok) G.power(p);
 }
 if (typeof module !== 'undefined') module.exports = BP;

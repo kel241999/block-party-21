@@ -25,6 +25,7 @@ function sheet() {
   at(15, () => { x.fillStyle = '#fff'; x.fillRect(-14, -8, 28, 16); });                              // confetti
   at(16, () => { const g = x.createRadialGradient(0, 0, 0, 0, 0, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.7, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 32, 0, TAU); x.fill(); });   // disc
   at(17, () => { x.fillStyle = '#fff'; x.font = '900 34px Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('100', 0, 0); });
+  at(19, () => { x.strokeStyle = '#fff'; x.lineWidth = 8; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); x.moveTo(-17, -19); x.lineTo(17, -19); x.lineTo(-17, 19); x.lineTo(17, 19); x.stroke(); });   // Z
   at(18, () => { x.fillStyle = '#fff'; x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU - 1.571, r = i % 2 ? 11 : 27; x[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } x.fill(); });   // star
   return c;
 }
@@ -43,7 +44,7 @@ class View {
   /* build a match a piece at a time so the page stays awake */
   async load(G, teams, venue, tick) {
     this.clear(); const n = G.P.length + 3; let i = 0; const step = async t => { tick && tick(++i / n, t); await new Promise(r => setTimeout(r)); };
-    const clash = [['chi', 'ny'], ['la', 'bay']].some(p => p.includes(teams[0].id) && p.includes(teams[1].id) && teams[0] !== teams[1]) || teams[0] === teams[1];
+    const clash = BP.clash(teams[0], teams[1]);
     BP.makeFans(this.R); await step('Calling the block'); this.world(venue, G.ref.d.strict === 0 && !G.ref.off); await step('Sweeping the court');
     for (const p of G.P) { const a = this.actor(p.c, teams[p.t], { away: clash && p.t === 1 }); a.p = p; this.A.push(a); await step(p.c.nick + ' is lacing up'); }
     if (!G.ref.off) { const rd = G.ref.d, rl = Object.assign({ ref: 1, whistle: 1 }, rd.look); this.refA = this.actor({ n: rd.n, nick: rd.n, num: 0, ht: rd.look.ht, look: rl, pw: '' }, teams[0]); await step(rd.n + ' found his whistle'); }
@@ -103,6 +104,15 @@ class View {
       case 'flop': this.puff({ x: p.x, y: 2.2, z: p.z, vy: .8, a: .3, b: .7, life: 1.3, c: [1, .75, .15], al: 2, cell: 18, vr: 2 }); this.burst(p.x, 1.4, p.z, 26, [1, .8, .3], { v: 5 }); break;
       case 'brick': this.burst(this.G.B.x, 3, 0, 16, [.35, .10, .05], { v: 4, p: { add: 0, cell: 6, a: .06, b: .06, al: 1 } }); break;
       case 'floor': if (e.v > 5) this.puff({ x: e.x, y: .03, z: e.z, a: .08, b: .34, life: .25, c: [.6, .55, .5], al: .3, cell: 4, mode: 1, add: 0 }); break;
+      case 'called': { const x = this.G.hoop(p.t); this.wave(x, 0, [1, .8, .3], 3, .6, 3.1); this.burst(x, 3, 0, 40, [1, .85, .4], { v: 6 }); this.hypeUp(1); this.kick(.3); break; }
+      case 'trapped': for (let i = 0; i < 3; i++) this.puff({ x: e.q.x, y: .035 + i * .004, z: e.q.z, a: .3, b: 1.1 - i * .2, life: .9, c: [.05 + i * .06, .03 + i * .04, .02], al: .9, cell: 16, mode: 1, add: 0, rot: 0 }); this.dust(e.q.x, e.q.z, 16, 1.6); this.kick(.3); this.hypeUp(.8); this.slowmo(.35, .45); break;
+      case 'glued': for (let i = 0; i < 10; i++) { const a = Math.random() * TAU; this.puff({ x: e.q.x + Math.cos(a) * .3, y: .04, z: e.q.z + Math.sin(a) * .3, a: .2, b: .5, life: 1.1, c, al: .55, cell: 1, mode: 1, add: 0 }); } this.burst(e.q.x, .2, e.q.z, 10, c, { v: 1.6 }); break;
+      case 'doze': for (let i = 0; i < 4; i++) this.puff({ x: e.q.x, y: 2 + i * .12, z: e.q.z, vx: (Math.random() - .5) * .4, vy: .5, vz: (Math.random() - .5) * .4, a: .14, b: .34, life: 1.5, c, al: 1.4, cell: 19, rot: (Math.random() - .5) * .5 }); this.hypeUp(.8); break;
+      case 'stepover': this.wave(p.x, p.z, c, 2.4, .5); this.hypeUp(1); this.slowmo(.4, .45); break;
+      case 'denied': this.burst(e.q.x, 1.6 + e.q.y, e.q.z, 24, [1, .3, .2], { v: 5 }); this.wave(p.x, p.z, c, 3, .5); break;
+      case 'judged': for (const x of [-.7, 0, .7]) this.puff({ x: this.G.hoop(p.t) - Math.sign(this.G.hoop(p.t)) * .3, y: 4.6, z: x, vy: .25, a: .22, b: .34, life: 1.2, c: [1, .85, .3], al: 1.6, cell: 18 }); if (e.n >= 48) { this.flash = { t: 0, c: [1, .85, .3] }; this.hypeUp(1); } break;
+      case 'hot': this.wave(p.x, p.z, [.5, .75, 1.2], 1.3, .4); break;
+      case 'rage': this.wave(p.x, p.z, c, 1.4 + e.n * .25, .45); this.burst(p.x, 1.2 + p.y, p.z, 12 + e.n * 4, c, { v: 4 }); break;
       case 'over': for (let i = 0; i < 160; i++) this.puff({ x: (Math.random() - .5) * 22, y: 6 + Math.random() * 7, z: (Math.random() - .5) * 14, vx: (Math.random() - .5) * 2, vy: -.6, vz: (Math.random() - .5) * 2, g: .5, drag: .8, a: .07, b: .07, life: 6 + Math.random() * 3, c: col(['#ff4b3e', '#ffcf3f', '#35d6d0', '#fff4e6', '#c07bff'][i % 5]).map(v => v * 1.5), al: 1, cell: 15, add: 0, vr: 5 * (Math.random() - .5) }); this.hypeUp(1); break;
     }
   }
@@ -163,7 +173,7 @@ class View {
     this.hype = Math.max(0, this.hype - dt * .42); W.hype = lerp(W.hype || 0, this.hype, 1 - Math.exp(-dt * 5));
     /* shade under every foot */
     const F = R.feet || (R.feet = new Float32Array(48)); F.fill(0); let k = 0; for (const a of this.A.concat(this.refA || [])) { if (k > 11) break; const u = a.feet, y = Math.min(u[0][1], u[1][1]) - .08; F.set([(u[0][0] + u[1][0]) / 2, Math.max(0, y), (u[0][2] + u[1][2]) / 2, 1], k++ * 4); }
-    R.begin(this.cam, W.env); if (W.env.wet) this.rainfall(dt, o.pause); this.sparks(sdt || (o.pause ? 0 : 0)); R.draw(W, D, B); R.finish(this.atlas, bub); this.first = 0;
+    R.begin(this.cam, W.env); if (W.env.wet) this.rainfall(dt, o.pause); else if (W.env.snow) this.snowfall(dt, o.pause); this.sparks(sdt || (o.pause ? 0 : 0)); R.draw(W, D, B); R.finish(this.atlas, bub); this.first = 0;
   }
   /* the rims: they give when something hits them, then spring back */
   hoops(D, dt) {
@@ -231,6 +241,26 @@ class View {
       case 'guard': orbit(1, .7, .2, .06, 3, .7); break;
       case 'brick': if (ch(8)) this.puff({ x: x + (Math.random() - .5), y: y + .4, z: z + (Math.random() - .5), vy: 1.4, a: .05, b: .05, life: .9, c: [.36, .10, .05], al: 1, cell: 6, add: 0, vr: 4 }); break;
       case 'tall': orbit(2, .5, 1.2, .035, 4, .7); break;
+      case 'call': { const hx = G.hoop(p.t), k = .5 + .06 * Math.sin(t * 6); this.puff({ x: hx, y: 3.1, z: 0, a: k, b: k, life: .001, c, al: 1.4 * ends, cell: 12, mode: 1 }); this.puff({ x: hx, y: 3.95 + Math.sin(t * 4) * .08, z: 0, a: .2, b: .2, life: .001, c, al: 1.5 * ends, cell: 13, rot: 0 }); break; }
+      case 'lock': for (const q of G.S[p.t]) this.puff({ x: q.x, y: .04, z: q.z, a: .85, b: .85, life: .001, c, al: .7 * ends, cell: 12, mode: 1, rot: t }); orbit(2, .6, 1.2, .04, 4, .7); break;
+      case 'dazzle': if (ch(26)) this.puff({ x: x + (Math.random() - .5), y: y + Math.random() * 2, z: z + (Math.random() - .5), vx: (Math.random() - .5), vy: .6, vz: (Math.random() - .5), a: .09, b: .01, life: .6, c: [[1.3, .4, 1], [.4, 1, 1.3], [1.3, 1, .3]][Math.random() * 3 | 0], al: 2, cell: 5 }); { const b = this.ballAt; if (G.holds(p) || G.B.k === 'pass' && G.B.by === p) this.puff({ x: b[0], y: b[1], z: b[2], a: .2, b: .02, life: .35, c: [[1.3, .4, 1], [.4, 1, 1.3], [1.3, 1, .3]][Math.floor(t * 12) % 3], al: 1.2, cell: 0 }); } break;
+      case 'late': { const k = p.late || 0; orbit(1 + Math.round(k * 2), .55, .8, .04 + .03 * k, 5 + 5 * k); if (k > .5 && ch(16 * k)) this.puff({ x: x + (Math.random() - .5) * .5, y: y + .4 + Math.random() * 1.2, z: z + (Math.random() - .5) * .5, vy: 1.5, a: .18, b: .02, life: .4, c: [1.3, .5, .1], al: .8, cell: 3 }); break; }
+      case 'trap': this.puff({ x, y: .035, z, a: 2.4, b: 2.4, life: .001, c, al: .35 * ends, cell: 12, mode: 1, rot: 0 }); break;
+      case 'bank': { const hx = G.hoop(p.t), s = Math.sign(hx), k = (.6 + .25 * Math.sin(t * 5)) * ends; for (const i of [-1, 1]) { this.still.push({ raw: [[hx + s * .34, 3.12, i * .3, .03, k], [hx + s * .34, 3.58, i * .3, .03, k]], c, life: .001, t: 0 }); this.still.push({ raw: [[hx + s * .34, i > 0 ? 3.58 : 3.12, -.3, .03, k], [hx + s * .34, i > 0 ? 3.58 : 3.12, .3, .03, k]], c, life: .001, t: 0 }); } orbit(1, .5, 1.2, .035, 4, .6); break; }
+      case 'sleep': if (ch(3)) this.puff({ x, y: y + 2.1, z, vx: (Math.random() - .5) * .8, vy: .6, vz: (Math.random() - .5) * .8, a: .1, b: .28, life: 1.4, c, al: 1, cell: 19, rot: (Math.random() - .5) * .5 }); this.puff({ x, y: .035, z, a: 2.5, b: 2.5, life: .001, c, al: .34 * ends, cell: 1, mode: 1, add: 0, rot: t * .2 }); break;
+      case 'flam': if (ch(9)) this.puff({ x: x + (Math.random() - .5) * .6, y: y + .6 + Math.random(), z: z + (Math.random() - .5) * .6, vx: (Math.random() - .5) * .6, vy: .5, vz: (Math.random() - .5) * .6, g: 1, a: .09, b: .09, life: 1.2, c: [1.2, .45, .65], al: 1, cell: 7, add: 0, vr: 3 }); orbit(1, .5, .6, .03, 5, .7); break;
+      case 'slip': it.ghost = .30 * ends; if (v > 2) { this.speed(a, c); if (ch(22)) this.puff({ x, y: y + .9, z, a: .5, b: .8, life: .3, c, al: .22, cell: 0 }); } break;
+      case 'tear': if (ch(9)) this.puff({ x: x + (Math.random() - .5) * .7, y: y + 2.2, z: z + (Math.random() - .5) * .7, vy: -2, g: 4, a: .06, b: .05, life: .6, c, al: 1.6, cell: 0 }); orbit(1, .5, 1.9, .03, 5, .7); break;
+      case 'glide': orbit(2, .62, .3, .03, 6, y > .2 ? 1 : .5); if (y > .3 && ch(30)) this.puff({ x: x + (Math.random() - .5) * .6, y: y + .1, z: z + (Math.random() - .5) * .6, vy: -.5, a: .14, b: .4, life: .5, c: [.9, .85, .8], al: .2, cell: 1, add: 0 }); break;
+      case 'step': if (p.over > G.t) orbit(3, .55, .6, .06, 10); else orbit(1, .5, .4, .035, 7, .7); if (v > 2) for (const f of a.feet) if (f[1] < .16) this.puff({ x: f[0], y: .04, z: f[2], a: .1, b: .4, life: .3, c, al: .5, cell: 4, mode: 1 }); break;
+      case 'roll': if (v > 2) { if (ch(22)) this.dust(x, z, 2, 1.5); if (ch(10)) this.kick(.05); this.speed(a, c); } orbit(2, .75, .9, .06, v > 3 ? 14 : 4); break;
+      case 'nono': { const r = G.swatR(p); this.puff({ x, y: .035, z, a: r, b: r, life: .001, c, al: .55 * ends, cell: 12, mode: 1, rot: 0 }); break; }
+      case 'shrink': for (const q of G.S[1 - p.t]) if (ch(5)) this.puff({ x: q.x + (Math.random() - .5) * .6, y: q.y + Math.random() * 1.3, z: q.z + (Math.random() - .5) * .6, vy: -.6, a: .08, b: .01, life: .5, c, al: 1.6, cell: 5 }); break;
+      case 'six': for (const q of G.S[p.t]) if (q !== p) { const u = (t * 1.4) % 1; this.still.push({ raw: [[lerp(x, q.x, u * .8), .06, lerp(z, q.z, u * .8), .03, 0], [lerp(x, q.x, u * .8 + .2), .06, lerp(z, q.z, u * .8 + .2), .05, .8 * ends]], c, life: .001, t: 0 }); } orbit(1, .34, 2.0, .03, 3, .7); break;
+      case 'hill': { const h = p.hill || 0; if (v > 3) { this.speed(a, c); if (ch(34 * h)) this.dust(x, z, 1, 1.4); } if (h > .4) orbit(1 + Math.round(h * 2), .6, .9, .04 + .04 * h, 9 + 8 * h); break; }
+      case 'beat': if ((a.bt = (a.bt || 0) + dt) > .62) { a.bt = 0; this.wave(x, z, c, 1.7, .55); } break;
+      case 'judges': if (ch(6)) this.puff({ x: x + (Math.random() - .5) * .9, y: y + 1 + Math.random() * 1.3, z: z + (Math.random() - .5) * .9, vy: .5, a: .11, b: .03, life: .6, c, al: 1.7, cell: 18, vr: 2 }); break;
+      case 'rage': { const n = Math.min(6, p.rage || 0); orbit(1 + Math.ceil(n / 2), .5, .8, .035 + .008 * n, 7 + n * 1.5); if (ch(4 + n * 5)) this.puff({ x: x + (Math.random() - .5) * .5, y: y + .3 + Math.random() * 1.4, z: z + (Math.random() - .5) * .5, vy: 1.4, a: .14, b: .02, life: .35, c, al: .9, cell: 3 }); break; }
       case 'blink': orbit(2, .5, .9, .04, 9); break;
     }
     if (this.pop) { this.pop.t += dt; if (this.pop.t > .4) this.pop = null; }
@@ -243,6 +273,7 @@ class View {
     if (me && G.ph === 'live' && G.holds(me) && me.st.k !== 'shoot' && me.st.k !== 'fin') { const I = G.inp, q = G.passTarget(me, I.x, I.z, I.m); if (q) { if (this.rq !== q || (this.rt = (this.rt || 0) + 1) % 5 === 0) { this.rq = q; this.rk = G.risk(me, q); } const k = this.rk; P(q, .52, k < .12 ? [.18, 1, .42] : k < .35 ? [1.2, .82, .1] : [1.3, .16, .1], .85, 4); } }
     if (me && G.B.k === 'loose') { const b = G.B; this.puff({ x: b.x, y: .03, z: b.z, a: .4, b: .4, life: .001, c: [1.2, .55, .1], al: .8, cell: 4, mode: 1, add: 0 }); }
   }
+  snowfall(dt, pause) { const c = this.cam; if (!pause) for (let i = 0; i < 2; i++) { const d = 2 + Math.random() * 15, a = this.ang + (Math.random() - .5) * 1.4; this.puff({ x: c.eye[0] + Math.cos(a) * d, y: 1.5 + Math.random() * 4.5, z: c.eye[2] + Math.sin(a) * d, vy: -1.1 - Math.random() * .5, vx: .5 + Math.random() * .5, vz: (Math.random() - .5) * .6, a: .035, b: .035, life: 2.2 + Math.random(), c: [.95, .97, 1], al: .85, cell: 0, add: 0 }); } }
   rainfall(dt, pause) { const c = this.cam; for (let i = 0; i < (pause ? 0 : 5); i++) { const d = 2 + Math.random() * 14, a = this.ang + (Math.random() - .5) * 1.3, x = c.eye[0] + Math.cos(a) * d, z = c.eye[2] + Math.sin(a) * d; this.puff({ x, y: 6, z, vy: -13, vx: .6, a: .17, b: .17, life: .46, c: [.55, .62, .70], al: .34, cell: 8, rot: 0, sx: .35 }); } for (let i = 0; i < (pause ? 0 : 2); i++) this.puff({ x: this.F[0] + (Math.random() - .5) * 16, y: .02, z: (Math.random() - .5) * 14, a: .02, b: .16, life: .28, c: [.6, .66, .72], al: .4, cell: 4, mode: 1 }); }
   sparks(dt) {
     const R = this.R, Z = this.Z; let n = 0;

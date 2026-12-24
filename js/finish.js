@@ -38,6 +38,8 @@ S.picks = function (p) {
   if (M.fly && d < 13.2) return dunk('soar');
   if (M.long && d < 7.1) return dunk('stretch', 'Long dunk');
   if (M.mag && d < 6.4) return dunk('soar', 'Magnet dunk');
+  if (M.tear && d > 1.7 && BP.valueAt(p.t, p.x, p.z) === 1) return shot('float');
+  if (M.fade && d > 2) return jumper;
   if (d > K.ARC) return jumper;
   /* which way he's pushing: the stick for you, his feet for the computer */
   const wx = me ? I.x * I.m : p.wx * Math.min(1, p.run), wz = me ? I.z * I.m : p.wz * Math.min(1, p.run), in_ = ux * wx + uz * wz, side = -uz * wx + ux * wz, turbo = me ? I.sprint && I.m > .3 : p.run > .95;
@@ -81,7 +83,7 @@ S.shootKey = function (p) {
 };
 /* how good he is at each of them */
 S.touch = function (p, ty, d) {
-  if (ty === 'float') return clamp(.42 * this.q(p, 'sho') + .25 * this.q(p, 'drb') + .33 * this.q(p, 'oiq') - Math.max(0, d - 4.4) * .12, .08, 1.05);
+  if (ty === 'float') return p.M.tear ? .95 : clamp(.42 * this.q(p, 'sho') + .25 * this.q(p, 'drb') + .33 * this.q(p, 'oiq') - Math.max(0, d - 4.4) * .12, .08, 1.05);
   if (ty === 'hk') return clamp(.30 * this.q(p, 'sho') + .34 * this.q(p, 'oiq') + .26 * this.q(p, 'str') + .3 * Math.max(0, BP.tall(p)) - Math.max(0, d - 3.6) * .12, .12, 1.05);
   return this.skill(p, d);
 };

@@ -2,7 +2,7 @@
 const BP = require('./load'), N = +process.argv[2] || 24, U = BP.U; let bad = 0, wait0 = 0, waits = 0; const ONLY = process.argv[3] === undefined ? -1 : +process.argv[3], seen = {}, note = (k, w) => { if (!seen[k]) { seen[k] = 1; bad++; console.log('PROBLEM', k, w); } else seen[k]++; };
 const cnt = {}; let shots = 0, greens = 0, gmade = 0, fireShots = 0, fireMiss = 0;
 for (let g = ONLY < 0 ? 0 : ONLY; g < (ONLY < 0 ? N : ONLY + 1); g++) {
-  const mode = g % 3 === 2 ? 5 : 3, a = BP.TEAMS[g % 6], b = BP.TEAMS[(g + 1 + (g / 6 | 0) % 5) % 6], ln = t => mode === 5 ? t.p : g % 2 ? t.trio.map(i => t.p[i]) : [0, 1, 2, 3, 4].filter(i => !t.trio.includes(i)).concat(t.trio[0]).map(i => t.p[i]), r = new U.Rng('bot' + g);
+  const mode = g % 3 === 2 ? 5 : 3, a = BP.TEAMS[g % 10], b = BP.TEAMS[(g + 1 + (g / 10 | 0) % 9) % 10], ln = t => mode === 5 ? t.p : g % 2 ? t.trio.map(i => t.p[i]) : [0, 1, 2, 3, 4].filter(i => !t.trio.includes(i)).concat(t.trio[0]).map(i => t.p[i]), r = new U.Rng('bot' + g);
   const G = new BP.Sim({ mode, line: [ln(a), ln(b)], user: 0, seed: 'b' + g, ref: g % 2 ? BP.REFS[g % 8] : null, lv: { win: g % 4, sho: g % 4, def: g % 4, pow: g % 4 } }); let rolled = 0, need = null, gbs = null, gbe = null, gbf = 0, gsc = null, won = 0, held = 0, still = 0, lastS = '', stuck = 0, flying = null;
   for (let i = 0; i < 60 * 60 * 75 && G.ph !== "over"; i++) {
     const me = G.me();

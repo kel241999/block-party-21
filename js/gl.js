@@ -55,14 +55,14 @@ c+=t.rgb*vC.rgb*vC.a*uGlow+t.rgb*(1.-t.a)*uLit;o=show(fogged(c),1.);}`],
   court: [`${HEAD}
 layout(location=0)in vec3 aP;uniform mat4 uVP;out vec3 vP;void main(){vP=aP;gl_Position=uVP*vec4(aP,1.);}`,
   `${HEAD}in vec3 vP;${LIGHT}
-uniform sampler2D uT,uN,uW;uniform float uWet,uTime,uLay;uniform vec4 uFt[12];uniform vec3 uCo[5];out vec4 o;
+uniform sampler2D uT,uN,uW;uniform float uWet,uTime,uLay,uPar;uniform vec4 uFt[12];uniform vec3 uCo[5];out vec4 o;
 const float L=14.325,W=7.62,HX=12.725,ARC=7.24,COR=6.706,KY=2.438,FX=8.534,CR=1.829;
 float ln(float d,float w,float a){return 1.-smoothstep(w-a,w+a,abs(d));}
 float inn(float d,float a){return 1.-smoothstep(-a,a,d);}
 void main(){vec4 d=texture(uN,vP.xz*.42);vec4 d2=texture(uN,vP.zx*.093+.37);vec4 w=texture(uW,vP.xz*.041);vec4 w2=texture(uW,vP.zx*.013+.2);
 vec2 p=vec2(abs(vP.x),vP.z);float z=abs(p.y),a0=clamp(length(fwidth(vP.xz))*.55,.002,.25);const float T=.031;
 float db=max(p.x-L,z-W),hd=length(vec2(p.x-HX,p.y)),d3=max(hd-ARC,z-COR),dk=max(z-KY,FX-p.x),fc=length(vec2(p.x-FX,p.y)),cc=length(p);
-vec3 col=mix(uCo[0],uCo[1],inn(d3,a0));col=mix(col,uCo[2],inn(dk,a0));col=mix(col,uCo[2],inn(cc-CR,a0));col=mix(uCo[3],col,inn(db,a0));
+vec3 col=mix(uCo[0],uCo[1],inn(d3,a0));{vec2 g=vP.xz/.76;float k=mod(floor(g.x)+floor(g.y),2.),s=(k>0.?g.x:g.y)*5.,f=1.-clamp(length(fwidth(vP.xz))*9.,0.,1.),j=fract(sin(dot(vec2(floor(s),floor(g.x)*7.+floor(g.y)*13.),vec2(12.9898,78.233)))*43758.5);col*=1.+uPar*((k-.5)*.16+f*((j-.5)*.24-smoothstep(.88,1.,fract(s))*.26));}col=mix(col,uCo[2],inn(dk,a0));col=mix(col,uCo[2],inn(cc-CR,a0));col=mix(uCo[3],col,inn(db,a0));
 float l=ln(db+T,T,a0);l=max(l,ln(p.x,T,a0)*step(z,W));l=max(l,ln(d3,T,a0)*step(p.x,L));l=max(l,ln(dk,T,a0)*step(p.x,L));
 float an=atan(z,p.x-FX);l=max(l,ln(fc-CR,T,a0)*(p.x<FX?1.:step(.5,fract(an*3.5+.25))));l=max(l,ln(cc-CR,T,a0));
 l=max(l,p.x<HX?ln(hd-1.219,T,a0):ln(z-1.219,T,a0)*step(p.x,HX+.38));
@@ -354,7 +354,7 @@ void main(){float e=1./1024.;float h=H(vU),x=H(vU+vec2(e,0.)),y=H(vU+vec2(0.,e))
     const gloss = W.court && (E.wet > 0 || E.gloss) && this.fine;                    // reflections: everyone again, upside down, under a slightly see-through floor
     if (gloss && B.length) { const V = this.VP; const F = mat.id(); F[5] = -1; for (const s of S) if (s.refl) { gl.uniformMatrix4fv(P.u.uVP, false, V); this.item(P, Object.assign({}, s, { two: 1 }), F); } P = this.P.body; gl.useProgram(P.p); this.light(P); this.people(P, B, 1); }
     if (W.court) {
-      P = this.P.court; gl.useProgram(P.p); this.light(P); this.tex(0, W.court.tex); this.tex(2, this.asphalt); this.tex(3, this.wearT); gl.uniform3fv(P.u.uCo, W.court.paint); gl.uniform1f(P.u.uWet, E.wet || 0); gl.uniform1f(P.u.uTime, this.t); gl.uniform4fv(P.u.uFt, this.feet || new Float32Array(48)); gl.uniform1f(P.u.uLay, gloss ? 1 : 0);
+      P = this.P.court; gl.useProgram(P.p); this.light(P); this.tex(0, W.court.tex); this.tex(2, this.asphalt); this.tex(3, this.wearT); gl.uniform3fv(P.u.uCo, W.court.paint); gl.uniform1f(P.u.uWet, E.wet || 0); gl.uniform1f(P.u.uPar, E.parq || 0); gl.uniform1f(P.u.uTime, this.t); gl.uniform4fv(P.u.uFt, this.feet || new Float32Array(48)); gl.uniform1f(P.u.uLay, gloss ? 1 : 0);
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); if (gloss) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } this.go(W.court.m); gl.disable(gl.BLEND);
     }
     P = this.P.world; gl.useProgram(P.p); this.light(P); const back = this.cam.back || 0; for (const s of S) if (!s.late && !(back && s.end === back)) this.item(P, s, I);
