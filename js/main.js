@@ -1,0 +1,89 @@
+/* Starts everything, runs the clock, and moves between the menus and the game. */
+(function (BP) {
+'use strict';
+const { clamp, Rng } = BP.U, UI = BP.ui, cfg = UI.cfg, S = BP.sound, DT = BP.K.DT, $ = s => document.querySelector(s), one = a => a[Math.floor(Math.random() * a.length)], wait = () => new Promise(r => setTimeout(r));
+let R, V, last = 0, acc = 0, busy = 0, job = 0; const main = BP.main = { mode: 'boot', paused: 0, view: null };
+const tm = id => BP.TEAMS.find(t => t.id === id), five = (t, mode, trio) => mode === 5 ? t.p.slice() : (trio || t.trio).map(i => t.p[i]);
+main.level = () => { if (V && V.G && main.mode === 'game') V.G.lv = Object.assign({}, cfg.lv); };
+main.calm = () => { if (V) V.calm = cfg.calm; };
+
+/* ---------- the clock ---------- */
+function frame(now) {
+  requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000); last = now; if (!V || busy || main.hold || document.hidden || !R || R.lost) return; pace(dt); dt = Math.min(dt, .05);
+  if (main.hold) return; const G = V.G; if (main.mode === 'lineup') { lineup(dt); return; } if (!G || !V.W) return;
+  const stop = main.paused; if (!stop) {
+    acc += dt * V.rate; let n = 0; while (acc >= DT && n++ < 5) { V.snap(); if (main.mode === 'game') UI.feed(G, V); G.step(); acc -= DT; for (const e of G.drain()) hear(e, G); } if (n >= 5) acc = 0;
+    if (G.ph === 'over') { main.end = (main.end || 0) + dt; if (main.mode === 'game' && main.end > 4.2 && !main.done) { main.done = 1; UI.hide(); UI.show('over'); } if (main.mode === 'title' && main.end > 5) { main.end = 0; demo(); return; } }
+    main.in = Math.min(1, (main.in || 0) + dt / 1.7);
+  }
+  V.frame(dt, clamp(acc / DT), { pause: stop, intro: main.in < 1 ? main.in + .0001 : 0, clean: main.mode === 'title' }); if (main.mode === 'game') { UI.frame(G, V, dt); S.crowd(V.W.hype || 0); }
+}
+/* keep it smooth: drop resolution when frames run long, climb back when there's room */
+const Q = [1, .88, .76, .66, .56]; let q = 0, slow = 0, quick = 0, best = 16.7;
+function pace(dt) {
+  const ms = dt * 1000; if (ms > 120) return; best = Math.min(best * 1.0004 + .002, Math.max(ms, 6.9)); const goal = best < 10.5 ? 12.5 : 19.2; slow = Math.max(0, slow + (ms > goal ? ms > 26 ? 2 : 1 : -.55)); quick = ms < goal * .93 ? quick + 1 : Math.max(0, quick - 6);
+  if (slow > 34 && q < Q.length - 1) { q++; slow = 0; quick = 0; main.floor = (main.floor || 0) + 1; } else if (quick > 900 && q > 0 && (main.floor || 0) < 5) { q--; quick = 0; slow = 0; } R.res = Q[q]; R.fine = q < 2 ? 1 : 0;
+}
+/* step by hand, for taking pictures in tests */
+main.by = (n, draw = 1, x = {}) => { const G = V.G; main.in = 1; for (let i = 0; i < n; i++) { V.snap(); if (x.feed) UI.feed(G, V); G.step(); for (const e of G.drain()) hear(e, G); R.skip = i < n - draw; V.frame(DT, 1, { clean: x.clean }); if (main.mode === 'game') UI.frame(G, V, DT); } R.skip = false; };
+main.look = () => lineup(DT);
+main.stats = () => ({ q, res: R.res, best });
+
+/* ---------- what you hear and read ---------- */
+const SAY = { half: ['From the parking lot', 'Different zip code', 'Way out there', 'Who shoots that?'], two: ['Butter', 'Wet', 'Pure', 'Splash', 'Cash'], dunk: ['Boom', 'Bring the rim', 'Get out the way', 'Yammed it', 'Broke the block'], oop: ['Alley-oop', 'Sky mail', 'Go get it'], block: ['Nope', 'Not today', 'Get that out', 'Return to sender'], steal: ['Cookies', 'Mine now', 'Gimme that'], ankle: ['Ankles', 'He fell down', 'Call somebody', 'Lost a shoe'] };
+function hear(e, G) {
+  V.on(e); const p = e.p, us = p && p.t === G.user, game = main.mode === 'game'; if (!game) return; const c = us ? '#fff' : '#ffc9b8', say = (t, s, k) => UI.shout(t, s, k || c);
+  switch (e.k) {
+    case 'release': S.play('whoosh'); if (e.grade === 'green') S.play('green'); break; case 'pass': case 'lob': S.play('pass'); break; case 'floor': S.play('floor', { v: Math.min(8, e.v) }); break;
+    case 'trick': S.play('squeak'); if (p.id === G.ctrl) UI.moved(e); break; case 'rim': S.play('rim'); break; case 'clank': S.play('rim'); say('Off the iron', 'Missed the dunk'); break; case 'brick': S.play('brick'); say('Brick', 'An actual brick'); break; case 'air': S.play('laugh'); say('Air ball'); break; case 'fence': S.play('floor', { v: 3 }); break;
+    case 'score': UI.score(p.t, G.score[p.t]); if (e.how === 'dunk' || e.how === 'oop') S.play('dunk', { big: e.how === 'oop' || p.on }); else { S.play('net'); S.play('cheer', { v: e.half ? .5 : e.val > 1 ? .28 : .16, d: e.half ? 3 : 1.4 }); } if (e.how === 'oop') say(e.val > 1 ? 'Half-court oop' : one(SAY.oop), `${p.c.nick} from ${e.by ? e.by.c.nick : 'nowhere'}, +${e.val}`, '#ffd45e'); else if (e.half) say(one(SAY.half), `${p.c.nick}, +3`, '#ffd45e'); else if (e.how === 'dunk') say(one(SAY.dunk), `${p.c.nick}, +${e.val}`); else if (e.ft) ; else if (e.val === 2 && e.green) say(one(SAY.two), `${p.c.nick}, +2`, us ? '#7dffb0' : c); break;
+    case 'block': S.play('block'); say(one(SAY.block), `${p.c.nick} blocked ${e.q.c.nick}`); break; case 'steal': S.play('slap'); say(one(SAY.steal), p.c.nick); break; case 'ankle': S.play('ooh'); say(one(SAY.ankle), `${p.c.nick} dropped ${e.q.c.nick}`); break; case 'poster': setTimeout(() => S.play('ooh'), 300); break;
+    case 'power': S.play('power'); UI.power(p); if (e.id === 'timber') setTimeout(() => S.play('quake'), 260); break; case 'ready': if (us) S.play('ready'); break; case 'fire': S.play('fire'); say(`${p.c.nick} is on fire`, 'Can\u2019t miss until he\u2019s stopped', '#ff9a3c'); break; case 'portal': S.play('portal'); break; case 'blink': S.play('blink'); break; case 'theft': S.play('blink'); break; case 'bolt': S.play('zap'); break; case 'quake': S.play('quake'); break; case 'stone': case 'stoned': S.play('stone'); break; case 'shield': S.play('shield'); break; case 'shove': case 'bounce': S.play('stone'); break;
+    case 'whistle': S.play('whistle'); UI.call(e); break; case 'nolob': S.play('buzz'); break; case 'flop': S.play('ooh'); break; case 'over': S.play('over'); if (e.t === G.user) cfg.w++; else cfg.l++; UI.save(); say(e.t === G.user ? 'Game' : 'They got it', `${G.score[0]} to ${G.score[1]}`, '#ffd45e'); V.star = G.S[e.t].slice().sort((a, b) => b.ss.pts - a.ss.pts)[0]; break;
+  }
+}
+
+/* ---------- a game to look at behind the title ---------- */
+async function demo() {
+  const j = ++job; busy = 1; main.mode = 'title'; main.in = 1; main.end = 0; const a = one(BP.TEAMS), b = one(BP.TEAMS.filter(t => t !== a && !([a.id, t.id].sort().join() === 'chi,ny' || [a.id, t.id].sort().join() === 'bay,la'))), G = new BP.Sim({ mode: 3, line: [five(a, 3), five(b, 3)], user: -1, seed: Math.random(), ref: null, charge: 45 });
+  await V.load(G, [a, b], a.id, (k, t) => { if (j === job && !main.ready) UI.load(k, t); }); if (j !== job) return; busy = 0; main.ready = 1; UI.load(1);
+}
+/* ---------- your team, standing on their court ---------- */
+let line = null; async function pose() {
+  const id = cfg.team, j = ++job; if (line && line.id === id && main.mode === 'lineup') return; const t = tm(id), first = !line || main.mode !== 'lineup'; if (first) { busy = 1; V.clear(); V.G = null; line = null; } await wait(); if (j !== job) return;
+  if (!V.W || V.W.id !== id) { V.world(id); await wait(); if (j !== job) return; } const A = []; for (let i = 0; i < 5; i++) { const a = V.actor(t.p[i], t, { S: .5 }); a.i = i; A.push(a); await wait(); if (j !== job) { A.forEach(a => V.drop(a)); return; } }
+  const F = R.heads(A, 128); A.forEach((a, i) => UI.faces[a.c.n] = F[i]); V.clear(); V.A = A; line = { id, t: 0, A }; main.mode = 'lineup'; busy = 0; UI.load(1); if (UI.scr === 'setup') UI.show('setup');
+}
+const spot = { z: [] }; function lineup(dt) {
+  if (!line) return; line.t += dt; const W = V.W, five5 = cfg.mode === 5, tr = UI.trio(line.id), B = [], tall = R.asp < .85, order = five5 ? [2, 0, 1, 3, 4] : [...line.A.keys()], ins = five5 ? [0, 1, 2, 3, 4] : tr; V.t += dt; let k = 0, o = 0; const F = R.feet || (R.feet = new Float32Array(48)); F.fill(0);
+  for (const a of line.A) { const inn = ins.includes(a.i), n = inn ? ins.indexOf(a.i) : -1, z = inn ? (n - (ins.length - 1) / 2) * (five5 ? .80 : 1.0) : (o++ - .5) * 2.1, x = inn ? 6.2 + (five5 ? Math.abs(n - 2) * .34 : Math.abs(n - 1) * .3) : 8.4; a.X = a.X === undefined ? x : a.X + (x - a.X) * (1 - Math.exp(-dt * 6)); a.Zz = a.Zz === undefined ? z : a.Zz + (z - a.Zz) * (1 - Math.exp(-dt * 6)); const mid = five5 ? a.i === 2 : n === 1; a.update({ x: a.X, y: 0, z: a.Zz, f: Math.PI + Math.atan2(a.Zz, 9) * .9, vx: 0, vz: 0, st: { k: 'pose', m: mid ? 4 : [0, 1, 2, 1, 0][a.i], t: V.t, d: 1 }, holds: mid, id: a.i, look: [.4, 1.6, 0] }, dt); if (mid) V.ballAt = a.ball; B.push({ m: a.m, tex: a.tex, nm: a.nm, bones: a.bones, sway: [0, 0, 0, a.b.s], sweat: .3, extra: [] }); const u = a.feet; F.set([(u[0][0] + u[1][0]) / 2, 0, (u[0][2] + u[1][2]) / 2, 1], k++ * 4); }
+  const M = BP.mat.id(); for (let i = 0; i < 11; i++) M[i] *= i % 5 ? 0 : .119; M[0] = M[5] = M[10] = .119; M[12] = V.ballAt[0]; M[13] = V.ballAt[1]; M[14] = V.ballAt[2]; const D = [Object.assign({ M }, W.ball)]; for (const t of [0, 1]) { const N = BP.mat.id(); N[12] = t ? -BP.K.HX : BP.K.HX; N[13] = 3.05; D.push(Object.assign({ M: N }, W.net)); }
+  const sw = Math.sin(V.t * .23) * .5, d = tall ? (five5 ? 5.9 : 4.7) : 4.6, wide = R.asp > 1.25; V.ang = 0; R.begin({ eye: [6.2 - d, 1.55, sw], at: [6.6, tall ? .10 : .95, sw * .3 + (wide ? .95 : 0)], fov: tall ? .92 : .60, dt }, W.env); if (W.env.wet) { V.cam = R.cam; V.F = [6, 0]; V.rainfall(dt); V.sparks(dt); } R.draw(W, D, B); R.finish(V.atlas, []); W.hype = .1;
+}
+main.scene = k => { if (k === 'title') { line = null; if (main.mode !== 'title') demo(); } if (k === 'setup') { main.end = 0; UI.hide(); pose(); } };
+
+/* ---------- a real game ---------- */
+main.play = async again => {
+  const j = ++job; busy = 1; UI.show(''); UI.hide(); UI.load(.02, 'Picking teams'); await wait(); const a = tm(cfg.team), o = again && main.set ? main.set : { b: cfg.opp === '?' ? one(BP.TEAMS.filter(t => t !== a)) : tm(cfg.opp), ref: cfg.ref === '?' ? one(BP.REFS) : BP.REFS.find(r => r.id === cfg.ref) || null }; main.set = o; line = null;
+  await begin(j, a, o.b, o.ref, {}); };
+async function begin(j, a, b, ref, x) {
+  const G = new BP.Sim(Object.assign({ mode: cfg.mode, line: [five(a, cfg.mode, UI.trio(a.id)), five(b, cfg.mode)], user: 0, lv: cfg.lv, seed: Math.random(), ref }, x)); main.mode = 'load'; V.G = null; await V.load(G, [a, b], cfg.court === '?' ? a.id : cfg.court, (k, t) => { if (j === job) UI.load(k * .97, t); }); if (j !== job) return;
+  const F = R.heads(V.refA ? [...V.A, V.refA] : V.A, 128); V.A.forEach((q, i) => UI.faces[q.c.n] = F[i]); if (ref) UI.faces[ref.n] = F[F.length - 1]; main.mode = 'game'; main.paused = 0; main.end = 0; main.done = 0; main.in = 0; acc = 0; V.star = null; V.Z = []; V.snap(); V.first = 1; UI.start(G, [a, b]); UI.load(1); busy = 0; S.bpm = { chi: 88, la: 94, bay: 84, mia: 102, sea: 80, ny: 92 }[V.W.id] || 90; S.key = { chi: 0, la: 3, bay: -2, mia: 2, sea: -4, ny: 0 }[V.W.id] || 0; V.sound = (k, o) => S.play(k, o);
+  setTimeout(() => { if (main.mode === 'game') UI.shout(`${a.name} vs ${b.name}`, ref ? `Ref: ${ref.n}. ${ref.tag}.` : 'First to 21'); }, 500);
+}
+main.pause = v => { if (main.mode !== 'game' || main.done) return; main.paused = v ? 1 : 0; UI.show(v ? 'pause' : ''); if (v) { UI.home = 'pause'; } };
+main.quit = () => { main.paused = 0; UI.hide(); UI.show('title'); main.scene('title'); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (main.mode === 'game' && !main.done) main.pause(1); S.hush(1); } else S.hush(0); });
+
+/* ---------- first breath ---------- */
+async function boot(d) {
+  S.on = cfg.sound; S.music = cfg.music; UI.show('title');
+  try { R = new BP.Renderer($('#cv'), { keep: /shot/.test(location.hash) }); } catch (e) { UI.load(.02, 'This browser can\u2019t draw 3D (WebGL 2 is off). Try the newest Safari or Chrome.'); console.error(e); return; }
+  main.R = R; V = main.view = new BP.View(R); main.calm(); R.onback = () => { V.fresh(); V.W = null; const k = main.mode; V.A = []; if (k === 'game') main.quit(); else if (k === 'lineup') { line = null; pose(); } else demo(); }; requestAnimationFrame(t => { last = t; frame(t); });
+  try { if (document.fonts && document.fonts.load) await Promise.race([Promise.all([document.fonts.load('400 40px Anton'), document.fonts.load('600 20px "Barlow Condensed"')]), new Promise(r => setTimeout(r, 1800))]); } catch (e) {}
+  const g = d && d.game; if (g && tm(g.a) && tm(g.b)) { Object.assign(cfg, g.cfg || {}); const j = ++job; busy = 1; UI.show(''); main.set = { b: tm(g.b), ref: BP.REFS.find(r => r.id === g.ref) || null }; return begin(j, tm(g.a), main.set.b, main.set.ref, { score: g.score }); }
+  demo();
+}
+const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => { const G = V && V.G; return main.mode === 'game' && G && !main.done && G.ph !== 'over' ? { game: { a: UI.teams[0].id, b: UI.teams[1].id, ref: G.ref.d.id, score: G.score, cfg: { team: UI.teams[0].id, mode: G.mode } } } : {}; });
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data || {});
+})(window.BP);
