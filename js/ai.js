@@ -249,7 +249,7 @@ function usePower(G, p, dt) {
   switch (id) {
     case 'arms': ok = has && d < 9 || !off && H && G.B.k === 'held' && hyp(H.x - p.x, H.z - p.z) < 6; break;
     case 'fly': ok = has && d < 11 || !off && H && G.hd(H) < 9; break;
-    case 'glass': ok = G.B.k === 'shot' || !off; break;
+    case 'glass': ok = G.B.k === 'shot' || !off || has && d < 7; break;
     case 'big': ok = has && d < 9 || off && d < 5 || !off && G.hd(p, 1 - p.t) < 5; break;
     case 'trash': ok = true; break;
     case 'cent': case 'crown': ok = off && front || !off; break;

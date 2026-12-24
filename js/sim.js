@@ -512,6 +512,7 @@ class Sim {
     let c = .13 + .36 * st + .1 * this.q(p, 'diq') - .3 * this.q(h, 'drb') - .08 * this.q(h, 'str') + ex + clamp((h.ht - p.ht) * .16, -.03, .05) + (back ? .08 : 0) + (p.M.reach ? .3 : 0) + (h.stam < .2 ? .08 : 0);
     if (this.user >= 0) c *= this.cpu(p) ? [.45, .75, 1, 1.2][this.lv.def] : [1.45, 1.2, 1, .85][this.lv.def];
     if (p.M.long) c = Math.max(c, (.62 + .22 * st) * (this.cpu(p) ? [.4, .6, .8, .95][this.lv.def] : 1));                 // his hand is already on it
+    if (p.M.mag) c = Math.max(c, (.55 + .2 * st) * (this.cpu(p) ? [.4, .6, .8, .95][this.lv.def] : 1));                                   // the ball wants to come
     if (this.r.chance(clamp(c, .03, .88))) { this.take(p, h); if (p.M.long) this.reel(p, [h.x, 1 + h.y, h.z]); return; }
     p.sc = .85; p.stuck = Math.max(p.stuck, .28);
     this.ref.see('reach', p, h, clamp(.16 + .32 * (1 - this.q(p, 'diq')) + (h.st.k === 'shoot' ? .3 : 0) + this.r.r(0, .3)));

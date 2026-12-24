@@ -37,6 +37,7 @@ S.picks = function (p) {
   const jumper = { k: 'shot', ty: null, n: 'Shoot ' + valueAt(p.t, p.x, p.z) }, dunk = (st, n = 'Dunk') => ({ k: 'dunk', s: st, n }), lay = q => ({ k: 'lay', s: q, n: q === 'rev' ? 'Reverse' : 'Layup' }), shot = (ty, x, z) => ({ k: 'shot', ty, x, z, n: TY[ty].n });
   if (M.fly && d < 13.2) return dunk('soar');
   if (M.long && d < 7.1) return dunk('stretch', 'Long dunk');
+  if (M.mag && d < 6.4) return dunk('soar', 'Magnet dunk');
   if (d > K.ARC) return jumper;
   /* which way he's pushing: the stick for you, his feet for the computer */
   const wx = me ? I.x * I.m : p.wx * Math.min(1, p.run), wz = me ? I.z * I.m : p.wz * Math.min(1, p.run), in_ = ux * wx + uz * wz, side = -uz * wx + ux * wz, turbo = me ? I.sprint && I.m > .3 : p.run > .95;
@@ -51,6 +52,11 @@ S.picks = function (p) {
   /* pulling away from it */
   if (d > 1.2 && in_ < -.34 && !strong) { const l = hyp(wx, wz); return shot('fade', wx / l, wz / l); }
   if (Math.abs(side) > .5 && in_ < .5 && to < 3 && on < 2.6 && !strong) { if (big && d < 4.4) return shot('hk'); if (d > 2.7) { const l = hyp(wx, wz); return shot('fade', wx / l, wz / l); } }
+  /* flat-footed. Only in the paint: the giant from anywhere in it, big men from a couple of steps, real leapers from right under the rim. A wall in front of him still says no */
+  if ((still || coming) && Math.abs(p.z) < K.KEY && dx > -.3 && dx < K.HX - K.L + K.FT && dk > .45) {
+    const tl = Math.max(0, BP.tall(p)), far = tl > .8 ? 9 : big && upTo(this, p) > K.HY + .3 ? 1.9 + .8 * dk : dk > .78 && ver > .8 ? 1.9 : 0;
+    if (d < far) { const wall = q ? clamp(1.5 - bd * .55) * (.55 + .45 * this.q(q, 'blk') + .5 * Math.max(0, BP.tall(q)) - .4 * this.push(p, q)) : 0; if (.55 * dk + .2 * ver + .35 * tl - wall * .8 > .42) return Object.assign(dunk(null), { stand: to < 2.2 ? 1 : 0 }); }
+  }
   /* throwing it down: he has to be able to get up there, and somebody big in the way changes his mind unless he's a real dunker with a head of steam */
   const R = 1.25 + 1.9 * dk + (to > 3 ? .3 + 1.15 * dk * ver : 0) + M.dnkR, high = upTo(this, p) > K.HY + .2 && (dk > .27 || M.tall);
   if (high && d <= R && (coming || d < 1.6)) {
@@ -71,7 +77,7 @@ S.picks = function (p) {
 S.canFinish = function (p) { const k = this.pickShot(p).k; return k === 'shot' ? null : k; };
 S.shootKey = function (p) {
   if (this.has(p, 'bolt') && this.hd(p) < 13) return this.finish(p, 'bolt'); const w = this.pickShot(p);
-  if (w.k === 'shot') return this.startShot(p, w.ty ? { ty: w.ty, dir: [w.x || 0, w.z || 0] } : {}); this.finish(p, w.k, { s: w.s });
+  if (w.k === 'shot') return this.startShot(p, w.ty ? { ty: w.ty, dir: [w.x || 0, w.z || 0] } : {}); this.finish(p, w.k, { s: w.s, stand: w.stand });
 };
 /* how good he is at each of them */
 S.touch = function (p, ty, d) {
@@ -91,21 +97,23 @@ S.pickDunk = function (p, air, base, open, two) {
 S.finish = function (p, kind, o = {}) {
   if (kind !== 'oop' && !o.gb && !o.dud && this.breaker(p, 1, kind, o)) return;
   const s = dirOf(p.t), hx = this.hoop(p.t), d = this.hd(p), M = p.M, v0 = hyp(p.vx, p.vz), lay = kind === 'lay', oop = kind === 'oop', flying = M.fly && !lay, long = o.s === 'stretch' && M.long, reach = p.ht * 1.33 * M.size + M.leg;
-  const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, two = to < 2.6 || M.size > 1.2, low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
-  const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying ? .1 : under ? .27 : two ? .20 : .15;       // the gather
+  const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, walk = o.stand && d > 2.1 ? .10 + .13 * (d - 1.6) : 0, two = !walk && (to < 2.6 || M.size > 1.2), low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
+  const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying || M.mag && o.s === 'soar' ? .1 : under ? .27 : walk ? walk + .2 : o.stand ? .28 : two ? .20 : .15;       // the gather
   const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * d, .42, .67) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
   const open = !this.S[1 - p.t].some(q => !this.down(q) && (hyp(q.x - p.x, q.z - p.z) < 1.5 || hyp(q.x - hx, q.z) < 1.3));
   let st = o.s; if (o.euro) st = 'euro'; else if (lay) st = back ? 'rev' : st || 'lay'; else if (kind === 'bolt') st = this.r.pick(['tomahawk', 'power', 'windmill']); else if (flying) st = 'soar'; else if (long) st = 'stretch';
+  else if (M.mag && o.s === 'soar') st = 'soar'; else if (o.stand) st = this.r.pick(['power', 'power', 'one']);
   else if (oop) st = this.q(p, 'dnk') > .6 && this.r.chance(.24) ? 'reverse' : this.r.chance(.5) ? 'power' : 'one'; else if (d > 4.1 && to > 5 && this.q(p, 'dnk') > .74 && this.r.chance(.7)) st = 'lean'; else st = this.pickDunk(p, F, back, open, two);
   p.lastDk = st; const turn = st === 'reverse' || st === 'rev', B = DK[st];
   /* where his body is when it gets there. In front of the glass, and out the far side if he's going under */
   let e = clamp(phi, -1.75, 1.75); if (turn && back) e = -Math.sign(phi) * 1.3; const off = (lay ? turn ? .60 : .62 : .43) * (M.size > 1.2 ? 1.25 : 1), x1 = hx - s * Math.cos(e) * off, z1 = Math.sin(e) * off, a = Math.atan2(z1, x1 - hx);
   const D = long ? .40 + .02 * d : g + F, y1 = long ? .05 : Math.max(low < 1 ? .12 : .24, K.HY + (lay ? -.15 : .17) - reach);
   const q = this.set(p, 'fin', D + .62, { kind, style: st, D, g: long ? D : g, F, x0: p.x, z0: p.z, vx: long ? p.vx * .3 : p.vx, vz: long ? p.vz * .3 : p.vz, x1, z1, a, y1, y0: o.y0 || 0, A: long ? 0 : flying ? Math.min(1, K.G * F * F / 8) : Math.min(.62, K.G * F * F / 8 * (lay ? .92 : 1)) * low,
-    f0: p.f, f1: turn ? a : Math.atan2(-z1, hx - x1), two: two ? 1 : 0, both: B && B.two ? 1 : 0, hang: B ? B.hang * (p.kg > 118 ? 1.25 : 1) : 0, pts: B ? B.pts : 0, lh: (Math.abs(p.z) > .45 ? p.z * s < 0 : p.hand < 0) ? 1 : 0, gb: o.gb, dud: o.dud, d0: d, val: o.val || 1, half: o.half, by: o.by, euro: o.euro });
+    walk, stand: o.stand ? 1 : 0, f0: p.f, f1: turn ? a : Math.atan2(-z1, hx - x1), two: two ? 1 : 0, both: B && B.two ? 1 : 0, hang: B ? B.hang * (p.kg > 118 ? 1.25 : 1) : 0, pts: B ? B.pts : 0, lh: (Math.abs(p.z) > .45 ? p.z * s < 0 : p.hand < 0) ? 1 : 0, gb: o.gb, dud: o.dud, d0: d, val: o.val || 1, half: o.half, by: o.by, euro: o.euro });
   if (o.euro) { q.D = .72 + .035 * d; q.g = q.D * .46; q.F = q.D - q.g; q.d = q.D + .62; }
   if (!long) {                                                                                     // a push off the floor that ends up going exactly where the jump needs to go
-    const k = q.g / (2 * q.F), vm = 7.6 / Math.max(7.6, v0); q.vx *= vm; q.vz *= vm; q.tx = (q.x0 + q.g / 2 * q.vx + k * x1) / (1 + k); q.tz = (q.z0 + q.g / 2 * q.vz + k * z1) / (1 + k); q.ax = (x1 - q.tx) / q.F; q.az = (z1 - q.tz) / q.F;
+    const k = q.g / (2 * q.F), vm = 7.6 / Math.max(7.6, v0); q.vx *= vm; q.vz *= vm; q.tx = (q.x0 + q.g / 2 * q.vx + k * x1) / (1 + k); q.tz = (q.z0 + q.g / 2 * q.vz + k * z1) / (1 + k); if (walk) { q.tx = hx - ux * 1.3; q.tz = -uz * 1.3; }                          // a stride or two first, on the floor
+    q.ax = (x1 - q.tx) / q.F; q.az = (z1 - q.tz) / q.F;
   }
   p.vx = p.vz = p.vy = 0; p.stam = Math.max(0, p.stam - .04); this.e(kind === 'bolt' ? 'bolt' : 'takeoff', { p, kind, style: st, d, pts: q.pts });
   if (kind === 'bolt') for (const n of this.S[1 - p.t]) {
@@ -123,8 +131,9 @@ S.tickFinish = function (p, dt) {
     if (s.kind === 'put') { this.rise(p); return; }
     const w = clamp((s.t - s.g) / (s.D - s.g)), t = s.t;
     if (s.style === 'stretch') { const k = clamp(t / .22), u = 1 - k / 2; p.x = clamp(s.x0 + s.vx * t * u, -K.L, K.L); p.z = clamp(s.z0 + s.vz * t * u, -K.W, K.W); p.y = 0; }
+    else if (t < s.g && s.walk) { const u = t / s.g, a = u * u * (3 - 2 * u), b = s.g * u * (1 - u) * (1 - u), c = s.g * u * u * (u - 1), X = p.x, Z = p.z; p.x = lerp(s.x0, s.tx, a) + b * s.vx + c * s.ax; p.z = lerp(s.z0, s.tz, a) + b * s.vz + c * s.az; p.vx = (p.x - X) / (dt || 1); p.vz = (p.z - Z) / (dt || 1); }
     else if (t < s.g) { const k = t * t / (2 * s.g); p.x = s.x0 + s.vx * t + (s.ax - s.vx) * k; p.z = s.z0 + s.vz * t + (s.az - s.vz) * k; }
-    else { p.x = lerp(s.tx, s.x1, w); p.z = lerp(s.tz, s.z1, w); }
+    else { p.x = lerp(s.tx, s.x1, w); p.z = lerp(s.tz, s.z1, w); if (s.walk) p.vx = p.vz = 0; }
     if (s.euro) { const l = hyp(s.x1 - s.x0, s.z1 - s.z0) || 1, u = t / s.D, o = s.euro * .95 * Math.sin(u * 6.283) * (1 - .35 * u); p.x = clamp(p.x - (s.z1 - s.z0) / l * o, -K.L + .1, K.L - .1); p.z = clamp(p.z + (s.x1 - s.x0) / l * o, -K.W + .1, K.W - .1); }
     if (s.style !== 'stretch') p.y = t < s.g ? 0 : Math.max(0, lerp(s.y0, s.y1, w) + s.A * 4 * w * (1 - w));
     /* he turns the way he's going, and then the way he finishes */
@@ -151,7 +160,7 @@ S.rimFight = function (p) {
     const d = Math.min(hyp(q.x - hx, q.z) * .8, hyp(q.x - p.x, q.z - p.z)), R = 1.25 + .5 * this.q(q, 'blk') + .6 * Math.max(0, BP.tall(q)) + q.M.blkR, blk = this.q(q, 'blk'), up = q.st.k === 'jump' && q.y > .15;
     if (d > R) continue;
     const h = BP.tall(q), def = .55 * blk + .2 * this.q(q, 'ver') + .25 * this.q(q, 'str') + .4 * h;
-    if (up && this.r.chance(clamp((dk ? .33 : .32) + (def - off) * .95 + (q.id === this.ctrl ? .08 : 0) + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .05, .93) * (1 - .3 * d / R) * safe * this.bk(q))) return this.blocked(q, p);
+    if (up && this.r.chance(clamp((dk ? .33 : .32) + (def - off) * .95 + (q.id === this.ctrl ? .08 : 0) + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .05, .93) * (1 - .3 * d / R) * safe * (s.stand ? 1.2 : 1) * this.bk(q))) return this.blocked(q, p);
     s.c = Math.max(s.c, (up ? .8 : .4) * (1 - d / R * .6));
     if (up && !s.foul && d < .9 && this.once(q, p, 'rf', 2)) s.foul = this.ref.see('shot', q, p, clamp(.24 + .35 * (1 - this.q(q, 'diq')) + this.r.r(0, .25)), true);
     if (dk && s.style !== 'stretch' && d < 1.15) s.post = q;
@@ -166,7 +175,7 @@ S.layupGo = function (p) {
 };
 S.slam = function (p) {
   const s = p.st; if (!this.holds(p)) return;
-  const v = 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * .3 * (1.2 - this.q(p, 'str'));
+  const v = 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * (.3 * (1.2 - this.q(p, 'str')) + (s.stand ? .32 : 0));                 // no run up, so a body on him matters more
   p.ss.fga++; s.slam = 1; p.vy = 0;
   if (!s.gb && (s.dud || p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || s.style === 'stretch' || this.r.chance(v)))) {
     s.hang = .08; this.B = { k: 'loose', p: null, x: this.hoop(p.t), y: K.HY + .34, z: 0, vx: -dirOf(p.t) * this.r.r(.4, 4.6), vy: this.r.r(2.4, 5.4), vz: this.r.r(-2.4, 2.4), t: 0, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 };

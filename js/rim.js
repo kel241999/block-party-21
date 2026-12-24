@@ -80,8 +80,8 @@ S.ball = function (dt) {
   if (b.k === 'net') { if (b.t < .22) { b.y -= dt * 4; b.x += (this.hoop(b.by.t) - b.x) * .3; b.z *= .7; return; } b.k = 'fall'; b.vy = -2; b.vx = dirOf(b.by.t) * -.4; b.vz = .2; }
   /* loose, or dead after a basket */
   const pull = b.k === 'loose' && this.ph === 'live' ? this.P.find(p => this.has(p, 'glass') && !this.down(p)) : null;
-  if (pull && b.t > .16) {
-    const dx = pull.x - b.x, dz = pull.z - b.z, dy = pull.y + 1.6 - b.y, d = hyp(dx, dz, dy) || 1, v = 13; b.vx = lerp(b.vx, dx / d * v, .2); b.vz = lerp(b.vz, dz / d * v, .2); b.vy = lerp(b.vy, dy / d * v, .2);
+  if (pull && b.t > .12) {
+    const dx = pull.x - b.x, dz = pull.z - b.z, dy = pull.y + 1.6 - b.y, d = hyp(dx, dz, dy) || 1, v = 15; b.vx = lerp(b.vx, dx / d * v, .2); b.vz = lerp(b.vz, dz / d * v, .2); b.vy = lerp(b.vy, dy / d * v, .2);
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
   } else {
     const got = fly(b, dt); if (got & 3) this.clang(b, got);
@@ -176,8 +176,8 @@ S.grab = function (b) {
   let best = null, bv = 0;
   for (const p of this.P) {
     if (this.down(p) || p.st.k === 'stone' || p.st.k === 'up' || p.st.k === 'fin' && !p.st.done || p === b.last && b.t < .4) continue;
-    const d = hyp(p.x - b.x, p.z - b.z), hi = reachOf(p) + (p.y > .05 ? .10 : 0); if (b.t < .1 || d > (b.y > 1.9 ? .62 : .74) + p.M.reach * .3 || b.y > hi) continue;
-    const v = 1 - d + .3 * this.q(p, 'str') + .55 * this.q(p, 'ver') + (p.ht - 1.98) * 1.1 + (p.kg - 105) * .003 + this.r.r(0, .4); if (v > bv) { bv = v; best = p; }
+    const d = hyp(p.x - b.x, p.z - b.z), hi = reachOf(p) + (p.y > .05 ? .10 : 0); if (b.t < .1 || d > (b.y > 1.9 ? .62 : .74) + p.M.reach * .3 + (p.c.look.glass && b.reb ? .42 : 0) || b.y > hi + (p.c.look.glass && b.reb ? .16 : 0)) continue;                             // some people just know where it's going
+    const G_ = p.c.look.glass ? .55 : 0, v = 1 - d + G_ + .3 * this.q(p, 'str') + .55 * this.q(p, 'ver') + (p.ht - 1.98) * 1.1 + (p.kg - 105) * .003 + this.r.r(0, .4); if (v > bv) { bv = v; best = p; }
   }
   if (best) {
     const reb = b.reb && b.last;

@@ -90,8 +90,9 @@ A.finish = function (o, st) {
   const done = st.done || st.t >= st.D, land = done ? st.t - (st.land ?? st.D) : 0, lay = W.lay || st.style === 'euro' || st.kind === 'lay'; this.yaw = 0; let u;
   if (st.style === 'stretch') return this.stretchOut(o, st, done, land);
   if (st.style === 'euro' && st.t < st.g && !done) return this.euro(o, st);
+  if (st.walk && st.t < st.walk && !done) { this.from0 = null; T[0] -= .06; T[3] = .16; this.armTo(HR, CHEST[1], 1); this.armTo(HL, lCHEST[1], 1); return o.holds ? { h: 'R' } : null; }                // striding in with it
   if (put) { const k = st.t / st.tc; u = k < .2 ? lerp(.1, .5, k / .2) : k < 1 ? lerp(.5, 1.25, (k - .2) / .8) : lerp(1.45, 2, (st.t - st.tc) / (st.D - st.tc)); }
-  else u = st.t < st.g ? st.t / st.g : 1 + (st.t - st.g) / (st.D - st.g); u = clamp(u, 0, 2); if (st.y0 > .1) u = Math.max(u, 1 + .3 * u / 2);
+  else u = st.t < st.g ? (st.t - (st.walk || 0)) / (st.g - (st.walk || 0)) : 1 + (st.t - st.g) / (st.D - st.g); u = clamp(u, 0, 2); if (st.y0 > .1) u = Math.max(u, 1 + .3 * u / 2);
   if (done) u = lay ? Math.min(2, 1.84 + land * 2) : 2;
   const from = this.K0, get = (K, n, at) => { const v = curve(K, u, n, from, at); for (let i = 0; i < n; i++) T[at + i] = v[i]; };
   get(W.T || body.T, 12, 0); get(W.FL || body.L, 7, FL); get(W.FR || body.R, 7, FR); get(st.two && !W.ball && W.R[0] === SCOOP ? [...G2, ...W.R.slice(3)] : W.R, 12, HR); get(st.two && !W.ball && W.L[0] === lSCOOP ? [...lG2, ...W.L.slice(3)] : W.L, 12, HL);
