@@ -504,8 +504,8 @@ class Sim {
     }
     /* going after somebody's shot: he leaves his feet toward it, not straight up */
     let T = null, m = this.swatR(p); for (const q of this.S[1 - p.t]) if (q.st.k === 'shoot' && !q.st.rel || q.st.k === 'fin' && !q.st.done || q.st.k === 'up') { const d = hyp(q.x - p.x, q.z - p.z); if (d < m) { m = d; T = q; } }
-    if (T && !s.swoop) { s.home = T; s.stay = p.M.long; s.hang = mine && T.st.k === 'shoot'; }
-    s.two = !T || !p.M.long && this.r.chance(m < 1.5 ? .52 : .26) ? 1 : 0; s.lh = !s.two && this.r.chance(.38) ? 1 : 0;                                       // two hands when he's square in front of it, one when he has to stretch else if (hyp(p.wx, p.wz) > .3) { p.vx += p.wx * 1.2; p.vz += p.wz * 1.2; }
+    if (T && !s.swoop) { s.home = T; s.stay = p.M.long; s.hang = mine && T.st.k === 'shoot'; } else if (!s.swoop && hyp(p.wx, p.wz) > .3) { p.vx += p.wx * 1.2; p.vz += p.wz * 1.2; }
+    s.two = !T || !p.M.long && this.r.chance(m < 1.5 ? .52 : .26) ? 1 : 0; s.lh = !s.two && this.r.chance(.38) ? 1 : 0;                                       // two hands when he's square in front of it, one when he has to stretch
     this.e('jump', { p, swoop: !!s.swoop });
   }
   steal(p) {
