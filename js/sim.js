@@ -194,7 +194,13 @@ class Sim {
       if (d < 2.6 && p.wx * h.vx + p.wz * h.vz > 0) { const k = .22 + .2 * this.q(p, 'diq'), v = hyp(h.vx, h.vz) || 1; p.wx = lerp(p.wx, h.vx / v, k); p.wz = lerp(p.wz, h.vz / v, k); }
     }
   }
-  steer(p) { const I = this.inp; p.wx = I.x; p.wz = I.z; p.run = I.m < .08 ? 0 : I.sprint && p.stam > .03 ? 1.13 : lerp(.36, .87, clamp(I.m)); }
+  steer(p) {
+    const I = this.inp, A = this.aim;
+    if (A && A.p === p) {                                                          // your thumb was picking who to throw to, not where he should run. If that way is out of bounds he waits for you to mean it
+      if (this.t > A.t || I.m < .2 || Math.abs(wrap(Math.atan2(I.z, I.x) - A.a)) > .7) this.aim = null;
+      else if (this.isOut(p.x + I.x * 2.4, p.z + I.z * 2.4, 0)) { p.wx = p.wz = p.run = 0; return; }
+    }
+    p.wx = I.x; p.wz = I.z; p.run = I.m < .08 ? 0 : I.sprint && p.stam > .03 ? 1.13 : lerp(.36, .87, clamp(I.m)); }
 
   /* ---------- one tick, a sixtieth of a second ---------- */
   step() {
@@ -282,7 +288,7 @@ class Sim {
       const dx = tx - p.vx, dz = tz - p.vz, d = hyp(dx, dz), m = a * dt * (tx * p.vx + tz * p.vz < 0 ? 1.5 : 1);
       if (d <= m) { p.vx = tx; p.vz = tz; } else { p.vx += dx / d * m; p.vz += dz / d * m; }
     }
-    const mine = has && p.id === this.ctrl, wall = has && !mine && this.ph === 'live';                    // the computer knows where the line is
+    const mine = has && p.id === this.ctrl, to = b.k === 'pass' && b.to === p, wall = this.ph === 'live' && (has && !mine || to && Math.abs(p.x) < K.L && Math.abs(p.z) < K.W);                    // the computer knows where the line is
     if (mine && s.k === 'free') { if (Math.abs(p.z) > K.W - .4 && p.z * p.vz > 0 && Math.abs(p.wz) < .72) p.vz *= .4; if (Math.abs(p.x) > K.L - .4 && p.x * p.vx > 0 && Math.abs(p.wx) < .72) p.vx *= .4; }   // running along it, you stay in. Push at it and you're out
     p.x = clamp(p.x + p.vx * dt, -K.L - (wall ? -.2 : .75), K.L + (wall ? -.2 : .75)); p.z = clamp(p.z + p.vz * dt, -K.W - (wall ? -.2 : .9), K.W + (wall ? -.2 : .9));
     if (mine && this.ph === 'live' && p.y < .03 && this.isOut(p.x, p.z)) return this.out(1 - p.t, p);
@@ -394,6 +400,24 @@ class Sim {
     }
     return best;
   }
+  /* ---------- how safe is that pass ---------- */
+  armR(o) { return .60 + .55 * this.q(o, 'stl') + (o.ht - 1.98) * .5 + Math.min(2, o.M.reach * .6); }
+  /* chance a man in the lane gets a hand on it. k: how far off the line he is, 0 right on it */
+  cutP(p, o, k, d) {
+    const pas = this.q(p, 'pas'), lv = this.user < 0 ? 1 : this.cpu(o) ? [.55, .85, 1.1, 1.3][this.lv.def] : [1.25, 1.1, 1, .9][this.lv.def];
+    return clamp((.20 + .58 * this.q(o, 'stl') + .20 * this.q(o, 'diq')) * (1 - .52 * pas) * (1.2 - .8 * k) * (o.st.k === 'steal' ? 1.6 : 1) * (.8 + Math.min(.5, d * .035)) * lv + (o.M.reach ? .3 : 0), 0, .95);
+  }
+  /* how far off it can go, in metres: bad passers, long passes, a hand in his face, and throwing it across his body */
+  wild(p, q) {
+    if (p.fire > 0 || this.has(p, 'portal')) return .02; const d = hyp(q.x - p.x, q.z - p.z), pas = this.q(p, 'pas'), n = this.near(p.x, p.z, 1 - p.t).d, turn = Math.cos(Math.atan2(q.z - p.z, q.x - p.x) - p.f) < -.2 ? .3 : 0;
+    return (1.06 - pas) * (.10 + .040 * d) * (1 + clamp(1.5 - n) * .9 + turn + clamp(hyp(p.vx, p.vz) / 8) * .35);
+  }
+  /* 0 wide open, 1 it's getting picked */
+  risk(p, q) {
+    const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || 1, T = d / (11 + 8 * this.q(p, 'pas')) + .05; let ok = 1;
+    for (const o of this.S[1 - p.t]) { if (this.down(o) || o.st.k === 'fin') continue; const u = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / (d * d), .08, 1), k = hyp(p.x + dx * u - o.x - o.vx * u * T, p.z + dz * u - o.z - o.vz * u * T) / this.armR(o); if (u >= .12 && k < 1) ok *= 1 - this.cutP(p, o, k, d); }
+    const w = this.wild(p, q); return 1 - ok * (1 - Math.exp(-.72 / (2 * w * w)));
+  }
   passTo(p, q, free) {
     if (!this.holds(p) || q === p) return;
     const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz) || 1, pas = this.q(p, 'pas');
@@ -401,20 +425,21 @@ class Sim {
       this.set(p, 'pass', .24, { a: Math.atan2(dz, dx), m: 'nolook' }); this.e('portal', { p, q });
       q.from = p; q.fromT = this.t; this.gain(q, 'pass'); this.set(q, 'catch', .1); this.style(p, 3); return;
     }
-    const T = d / (12.5 + 7.5 * pas) + .05;
+    const T = d / (11 + 8 * pas) + .05;
     const m = free ? 'over' : Math.cos(Math.atan2(dz, dx) - p.f) < -.2 ? 'behind' : pas > .85 && this.r.chance(.4) ? 'nolook' : d > 8 ? 'over' : 'chest';
     this.set(p, 'pass', .26, { a: Math.atan2(dz, dx), m });
-    const b = this.B = { k: 'pass', p: null, by: p, to: q, t: 0, T, x: p.x, y: 1.3, z: p.z, x0: p.x, y0: 1.35, z0: p.z, vx: 0, vy: 0, vz: 0, arc: d > 8 ? .9 : .12, free };
+    const b = this.B = { k: 'pass', p: null, by: p, to: q, t: 0, T, x: p.x, y: 1.3, z: p.z, x0: p.x, y0: 1.35, z0: p.z, vx: 0, vy: 0, vz: 0, arc: d > 8 ? .9 : .12, free, ox: 0, oz: 0 };
     if (!free) {
+      const w = this.wild(p, q); b.ox = this.r.n(w); b.oz = this.r.n(w);
       for (const o of this.S[1 - p.t]) {
         if (this.down(o) || o.st.k === 'fin') continue;
         const u = clamp(((o.x - p.x) * dx + (o.z - p.z) * dz) / (d * d), .08, 1), tm = u * T;
-        const gap = hyp(p.x + dx * u - o.x - o.vx * tm, p.z + dz * u - o.z - o.vz * tm), R = .42 + .5 * this.q(o, 'stl') + (o.ht - 1.98) * .5 + Math.min(2, o.M.reach * .6);
+        const gap = hyp(p.x + dx * u - o.x - o.vx * tm, p.z + dz * u - o.z - o.vz * tm), R = this.armR(o);
         if (gap > R || u < .12) continue;
-        const c = (.08 + .46 * this.q(o, 'stl') + .16 * this.q(o, 'diq')) * (1 - .62 * pas) * (1.15 - .6 * gap / R) * (o.st.k === 'steal' ? 1.8 : 1) + (o.M.reach ? .3 : 0);
-        if (this.r.chance(c)) { b.cut = { o, u }; break; }
+        if (this.r.chance(this.cutP(p, o, gap / R, d))) { b.cut = { o, u }; break; }
       }
     }
+    if (p.id === this.ctrl && this.inp.m > .25) this.aim = { p: q, a: Math.atan2(this.inp.z, this.inp.x), t: this.t + T + .5 };
     q.ai.task = null; this.e('pass', { p, q, m }); this.pickCtrl();
   }
 
@@ -502,7 +527,7 @@ class Sim {
       return;
     }
     const h = b.p, dx = h.x - p.x, dz = h.z - p.z, d = hyp(dx, dz), R = 1.12 + .3 * st + p.M.reach;
-    if (d > R || h.y > .5) return;
+    if (d > R || h.y > .5 || h.st.k === 'fin' && h.st.t > (h.st.g || 0)) return;                                   // once he's gone up, it takes a block
     const x = dx / (d || 1), z = dz / (d || 1);
     if (h.M.shield) { this.e('shield', { p: h, q: p }); this.knock(p, -x, -z, 4, 'stum'); return; }
     if (h.on && h.on.id === 'big' && this.hd(h) < K.ARC) { this.knock(p, -x, -z, 9, 'fall', 3.4); this.e('bounce', { p: h, q: p }); return; }

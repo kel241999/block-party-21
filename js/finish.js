@@ -126,7 +126,7 @@ S.finish = function (p, kind, o = {}) {
 };
 /* ---------- in the air ---------- */
 S.tickFinish = function (p, dt) {
-  const s = p.st;
+  const s = p.st; if (this.holds(p)) s.had = 1; else if (s.had && !s.done) { s.done = 1; s.land = s.t; p.vy = Math.min(p.vy, 0); }                      // lost it on the way up: no dunk to finish
   if (s.t < s.D && !s.done) {
     if (s.kind === 'put') { this.rise(p); return; }
     const w = clamp((s.t - s.g) / (s.D - s.g)), t = s.t;
@@ -175,7 +175,7 @@ S.layupGo = function (p) {
 };
 S.slam = function (p) {
   const s = p.st; if (!this.holds(p)) return;
-  const v = 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * (.3 * (1.2 - this.q(p, 'str')) + (s.stand ? .32 : 0));                 // no run up, so a body on him matters more
+  const v = s.kind === 'put' ? 1 - Math.max(0, (s.c || 0) - .45) * .3 : 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * (.3 * (1.2 - this.q(p, 'str')) + (s.stand ? .32 : 0));                 // no run up, so a body on him matters more
   p.ss.fga++; s.slam = 1; p.vy = 0;
   if (!s.gb && (s.dud || p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || s.style === 'stretch' || this.r.chance(v)))) {
     s.hang = .08; this.B = { k: 'loose', p: null, x: this.hoop(p.t), y: K.HY + .34, z: 0, vx: -dirOf(p.t) * this.r.r(.4, 4.6), vy: this.r.r(2.4, 5.4), vz: this.r.r(-2.4, 2.4), t: 0, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 };

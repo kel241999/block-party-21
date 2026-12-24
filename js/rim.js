@@ -95,11 +95,15 @@ S.ball = function (dt) {
 S.inNet = function (p) { this.B = { k: 'net', p: null, by: p, t: 0, x: this.B.x, y: K.HY, z: this.B.z, vx: 0, vy: 0, vz: 0 }; };
 S.clang = function (b, got) { if (b.hard > .55 && b.t - (b.rang ?? -9) > .05) { b.rang = b.t; this.e(got & 1 ? 'iron' : 'glass', { v: b.hard, s: b.x > 0 ? 1 : -1, x: b.x, y: b.y, z: b.z, made: b.made }); } };
 S.passBall = function (b) {
-  const s = clamp(b.t / b.T), q = b.to; b.x = lerp(b.x0, q.x, s); b.z = lerp(b.z0, q.z, s); b.y = lerp(b.y0, 1.35, s) + b.arc * 4 * s * (1 - s);
+  const s = clamp(b.t / b.T), q = b.to, ox = b.ox || 0, oz = b.oz || 0; b.x = lerp(b.x0, q.x + ox, s); b.z = lerp(b.z0, q.z + oz, s); b.y = lerp(b.y0, 1.35, s) + b.arc * 4 * s * (1 - s);
   if (b.cut && this.ph === 'live' && s >= b.cut.u && !this.down(b.cut.o)) { this.e('picked', { p: b.cut.o }); return this.take(b.cut.o, b.by); }
   if (s < 1) return;
   if (this.down(q) || q.st.k === 'stone') { this.B = { k: 'loose', p: null, x: q.x, y: 1.2, z: q.z, vx: (q.x - b.x0) * .4, vy: 2, vz: (q.z - b.z0) * .4, t: 0, last: b.by }; return; }
-  q.from = b.by; q.fromT = this.t; this.gain(q, 'pass'); this.set(q, 'catch', .13); this.e('catch', { p: q });
+  const off = hyp(ox, oz);
+  if (off > .78 + .12 * this.q(q, 'oiq')) {                                        // that wasn't close
+    const v = clamp(hyp(q.x - b.x0, q.z - b.z0) / b.T * .5, 3, 7), l = hyp(b.x - b.x0, b.z - b.z0) || 1; this.B = { k: 'loose', p: null, x: b.x, y: 1.2, z: b.z, vx: (b.x - b.x0) / l * v, vy: 1.4, vz: (b.z - b.z0) / l * v, t: .1, last: b.by }; this.heat(b.by, -10); this.e('badpass', { p: b.by, q }); return;
+  }
+  q.from = b.by; q.fromT = this.t; this.gain(q, 'pass'); this.set(q, 'catch', off > .42 ? .34 : .13, off > .42 ? { reach: [b.x, b.y, b.z] } : 0); if (off > .42) q.stuck = Math.max(q.stuck, .24); this.e('catch', { p: q, off });
 };
 /* a shot on its way, or rattling around up there */
 S.shotBall = function (b, dt) {
@@ -210,7 +214,7 @@ S.putPlan = function (p) {
 S.putCatch = function (p) {
   const s = p.st, b = this.B; if (b.k !== 'shot' && b.k !== 'loose' || hyp(b.x - s.mx, b.y - s.my, b.z - s.mz) > .75) { s.done = 1; s.land = s.t; p.vy = 0; return; }         // somebody beat him to it
   let c = .97; for (const q of this.S[1 - p.t]) if (q.st.k === 'jump' && q.y > .15 && hyp(q.x - b.x, q.z - b.z) < .95 && b.y < reachOf(q) + .16) c -= clamp(.32 + .3 * this.q(q, 'blk') - .35 * this.push(p, q), .1, .55);
-  p.ss.reb++; if (b.k === 'shot') this.missed(b.by);
+  p.ss.reb++; if (b.k === 'shot') { if (b.made) s.val = b.val; else this.missed(b.by); }                                                  // it was going in anyway: it still counts for what it was worth
   if (!s.gb && !this.r.chance(clamp(c, .12, 1))) { s.done = 1; s.land = s.t; p.vy = 0; this.B = { k: 'loose', p: null, x: b.x, y: b.y, z: b.z, vx: this.r.r(-3, 3), vy: this.r.r(1, 4), vz: this.r.r(-3, 3), t: .3, last: p, tt: 1 - p.t, reb: 1, sid: this.sid = (this.sid || 0) + 1 }; this.e('tipped', { p }); return; }
   if (s.tip) { s.done = 1; s.land = s.t; p.vy = .4; p.ss.fga++; this.e('tipin', { p }); return this.launch(p, { made: s.gb ? true : s.dud ? false : p.fire > 0 || this.r.chance(.5 + .2 * this.q(p, 'oop') + .15 * this.q(p, 'sho')), grade: 'lay', val: 1, lay: 1, tip: 1, gb: s.gb }); }
   this.B = { k: 'held', p, x: p.x, y: 3, z: p.z, vx: 0, vy: 0, vz: 0, t: 0, how: 'put' }; this.e('putgot', { p });

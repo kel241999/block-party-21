@@ -53,7 +53,7 @@ function second(G, p) {
   const b = G.B, t = b.k === 'shot' ? b.by.t : b.reb && b.last ? b.last.t : -1; if (t !== p.t || b.k === 'shot' && !b.hit) return false;
   const A = p.ai, mate = p.t === G.user;
   if (A.sid !== b.sid) { A.sid = b.sid; A.put = G.r.chance((.12 + .42 * G.q(p, 'oop') + .22 * G.q(p, 'dnk')) * (mate ? .4 : G.cpu(p) ? [.3, .6, .9, 1.1][G.lv.def] : .85)) ? G.t + (mate ? .26 : .06) + G.r.r(0, .16) : 1e9; }   // teammates leave you the first crack at it
-  if (G.t < A.put) return false; const L = G.putPlan(p); if (!L) return false; G.putback(p, L); return true;
+  if (G.t < A.put || G.S[p.t].some(q => q !== p && q.st.kind === 'put' && !q.st.done)) return false; const L = G.putPlan(p); if (!L) return false; G.putback(p, L); return true;
 }
 function loose(G, p, assist) {
   const b = G.B; if (!assist && second(G, p)) return;
@@ -128,8 +128,8 @@ function handle(G, p, dt) {
       if (back && ahead > 3 && o > .5) v += .34 + .2 * n.pas; if (qv === 3 && !q.c.look.range) v = .05;
       if (back && G.handler(t) === q && n.drb < q.n.drb - .2) v += .55;
       if (q.on && q.on.id === 'pop') v += .5;
-      let safe = 1; for (const x of G.S[1 - t]) { if (G.down(x)) continue; const u = clamp(((x.x - p.x) * (q.x - p.x) + (x.z - p.z) * (q.z - p.z)) / (l * l), .1, 1), g = hyp(p.x + (q.x - p.x) * u - x.x, p.z + (q.z - p.z) * u - x.z); if (g < .85 + .3 * x.n.stl) safe -= .4 * (1.2 - n.pas * .6); }
-      opt(v * (.75 + .25 * n.pas) - (1 - Math.max(0, safe)) * .35 - (q === p.from && G.t - p.caught < 1.4 ? .2 : 0), 'pass', q);
+      let safe = 1 - G.risk(p, q);
+      opt(v * (.75 + .25 * n.pas) - (1 - Math.max(0, safe)) * .75 - (q === p.from && G.t - p.caught < 1.4 ? .2 : 0), 'pass', q);
     }
     if (A.hold > 1.1 && d < 11 && G.t > (A.scr || 0)) opt(.36 + .1 * pat + (id === 'stone' ? 1.2 : 0), 'screen');
     if (act.k === 'shoot') return G.startShot(p);
