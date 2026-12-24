@@ -86,7 +86,7 @@ S.ball = function (dt) {
     const got = fly(b, dt); if (got & 3) this.clang(b, got);
     if (got & 4 && b.k === 'loose' && this.ph === 'live') { const t = b.x > 0 ? 0 : 1, q = b.last && b.last.t === t ? b.last : this.near(b.x, b.z, t).p; this.inNet(q); return this.scored(q, 1, 'tip', null, null, b); }
   }
-  if (b.y < RB) { b.y = RB; if (b.vy < -1) { this.e('floor', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -.68; b.vx *= .8; b.vz *= .8; } else { b.vy = 0; b.vx *= .985; b.vz *= .985; } }
+  if (b.y < RB) { b.y = RB; if (b.k === 'loose' && this.ph === 'live' && this.isOut(b.x, b.z, .02)) this.out(1 - (b.tt ?? (b.last ? b.last.t : this.poss)), b.last); if (b.vy < -1) { this.e('floor', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -.68; b.vx *= .8; b.vz *= .8; } else { b.vy = 0; b.vx *= .985; b.vz *= .985; } }
   if (Math.abs(b.x) > K.L + 1.6 && b.x * b.vx > 0) { b.vx *= -.55; this.e('fence', { x: b.x, z: b.z }); }
   if (Math.abs(b.z) > K.W + 1.3 && b.z * b.vz > 0) { b.vz *= -.55; this.e('fence', { x: b.x, z: b.z }); }
   if (b.k === 'loose' && this.ph === 'live') this.grab(b);
@@ -159,7 +159,7 @@ S.swat = function (p, k = 1) {
 S.blocked = function (q, p, at) {
   q.ss.blk++; this.charge(q, 22); this.heat(q, 15); this.douse(p); this.heat(p, -30);
   const s = this.hoop(p.t) > 0 ? -1 : 1, hard = this.r.chance(.45 + .4 * Math.max(0, tall(q))), a = at || { x: p.x, y: p.y + p.ht * 1.25, z: p.z };
-  this.B = { k: 'loose', p: null, x: a.x, y: a.y, z: a.z, vx: s * this.r.r(hard ? 6 : 2, hard ? 12 : 5), vy: this.r.r(1, hard ? 5.5 : 4), vz: this.r.r(-5, 5), t: 0, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 };
+  this.B = { k: 'loose', p: null, x: a.x, y: a.y, z: a.z, vx: s * this.r.r(hard ? 6 : 2, hard ? 12 : 5), vy: this.r.r(1, hard ? 5.5 : 4), vz: this.r.r(-5, 5), t: 0, last: p, tt: q.t, reb: 1, sid: this.sid = (this.sid || 0) + 1 };                 // off his hand and out, the shooter keeps it
   if (p.st.k === 'fin' && !at) { p.st.done = 1; p.vy = 0; }
   this.e('block', { p: q, q: p, hard, late: !!at });
 };
@@ -215,7 +215,7 @@ S.putCatch = function (p) {
   const s = p.st, b = this.B; if (b.k !== 'shot' && b.k !== 'loose' || hyp(b.x - s.mx, b.y - s.my, b.z - s.mz) > .75) { s.done = 1; s.land = s.t; p.vy = 0; return; }         // somebody beat him to it
   let c = .97; for (const q of this.S[1 - p.t]) if (q.st.k === 'jump' && q.y > .15 && hyp(q.x - b.x, q.z - b.z) < .95 && b.y < reachOf(q) + .16) c -= clamp(.32 + .3 * this.q(q, 'blk') - .35 * this.push(p, q), .1, .55);
   p.ss.reb++; if (b.k === 'shot') this.missed(b.by);
-  if (!s.gb && !this.r.chance(clamp(c, .12, 1))) { s.done = 1; s.land = s.t; p.vy = 0; this.B = { k: 'loose', p: null, x: b.x, y: b.y, z: b.z, vx: this.r.r(-3, 3), vy: this.r.r(1, 4), vz: this.r.r(-3, 3), t: .3, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 }; this.e('tipped', { p }); return; }
+  if (!s.gb && !this.r.chance(clamp(c, .12, 1))) { s.done = 1; s.land = s.t; p.vy = 0; this.B = { k: 'loose', p: null, x: b.x, y: b.y, z: b.z, vx: this.r.r(-3, 3), vy: this.r.r(1, 4), vz: this.r.r(-3, 3), t: .3, last: p, tt: 1 - p.t, reb: 1, sid: this.sid = (this.sid || 0) + 1 }; this.e('tipped', { p }); return; }
   if (s.tip) { s.done = 1; s.land = s.t; p.vy = .4; p.ss.fga++; this.e('tipin', { p }); return this.launch(p, { made: s.gb ? true : s.dud ? false : p.fire > 0 || this.r.chance(.5 + .2 * this.q(p, 'oop') + .15 * this.q(p, 'sho')), grade: 'lay', val: 1, lay: 1, tip: 1, gb: s.gb }); }
   this.B = { k: 'held', p, x: p.x, y: 3, z: p.z, vx: 0, vy: 0, vz: 0, t: 0, how: 'put' }; this.e('putgot', { p });
 };

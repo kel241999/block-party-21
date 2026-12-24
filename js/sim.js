@@ -7,7 +7,7 @@ const { clamp, lerp, hyp, wrap, span, Rng } = BP.U;
 /* An NBA floor in metres: 94 by 50 feet, arc at 23'9" and 22' in the corners, rim centre 5'3" in from the baseline */
 const K = BP.K = { L: 14.325, W: 7.62, HX: 12.725, HY: 3.05, RIM: .229, ARC: 7.24, COR: 6.706, KEY: 2.438, FT: 5.791, DT: 1 / 60, TO: 21, G: 14 };
 const KEYS = BP.KEYS = BP.RATE.map(r => r[0]);
-const dirOf = BP.dirOf = t => t ? -1 : 1;
+const dirOf = BP.dirOf = t => t ? -1 : 1, FLY = { jump: 1, shoot: 1, fin: 1, up: 1, fall: 1, shoved: 1, stum: 1 };       // the ones that work out their own height
 /* 1 inside the arc, 2 behind it, 3 from past half court */
 const valueAt = BP.valueAt = (t, x, z) => {
   const s = dirOf(t);
@@ -22,7 +22,7 @@ class Sim {
     this.t = 0; this.ph = 'check'; this.pt = 0; this.score = [0, 0]; this.ev = []; this.P = [];
     this.poss = 0; this.since = 0; this.ctrl = -1; this.idle = 0; this.inp = { x: 0, z: 0, m: 0, sprint: false };
     this.B = { k: 'held', p: null, x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, t: 0 };
-    this.cd = new Map(); this.grace = 0; this.lobAt = [0, 0];
+    this.cd = new Map(); this.grace = 0; this.lobAt = [0, 0]; this.callAt = [9, 9];
     for (const t of [0, 1]) o.line[t].slice().sort((a, b) => BP.ORDER[a.pos] - BP.ORDER[b.pos]).forEach((c, i) => this.P.push(this.mk(c, t, i)));
     this.S = [this.P.filter(p => !p.t), this.P.filter(p => p.t)];
     for (const p of this.P) p.man = this.S[1 - p.t][p.i].id;
@@ -78,21 +78,33 @@ class Sim {
     const list = this.S[t].filter(p => p !== h).sort((a, b) => big(a) - big(b));                // shooters outside, bigs inside
     const use = this.mode === 3 ? (big(list[1]) > .35 ? [0, 2] : [0, 1]) : big(list[3]) > .35 ? [0, 1, 2, 4] : [0, 1, 2, 3];
     list.forEach((p, i) => { const o = S.o[use[i]]; p.ai.spot = [o[0], o[1] * side]; p.ai.task = null; });
-    h.ai.spot = S.h;
+    h.ai.spot = S.h; this.callAt[t] = this.t + (this.r.chance(t === this.user ? .3 : .2) ? this.r.r(1.1, 3) : this.r.r(8, 14));       // now and then somebody goes up asking for a lob
   }
   handler(t) { return this.S[t].slice().sort((a, b) => b.n.drb + b.n.pas - a.n.drb - a.n.pas)[0]; }
   checkBall(t, h) {
     h = h || this.handler(t);
-    this.poss = t; this.since = 0; this.ph = 'check'; this.pt = 0; this.grace = 1;
+    this.poss = t; this.since = 0; this.ph = 'check'; this.pt = 0; this.grace = 1; this.gave = 0; this.want = null;
     this.setSpots(t, h);
     for (const p of this.S[t]) { const s = this.spot(t, p.ai.spot[0], p.ai.spot[1]); this.put(p, s.x, s.z); p.f = t ? Math.PI : 0; }
     for (const p of this.S[1 - t]) {
       const m = this.P[p.man], hx = this.hoop(t), d = hyp(hx - m.x, m.z) || 1, g = Math.min(m === h ? 1.7 : 1.3, d * .6);
       this.put(p, m.x + (hx - m.x) / d * g, m.z - m.z / d * g); p.f = Math.atan2(m.z - p.z, m.x - p.x);
     }
-    this.B = { k: 'held', p: h, x: h.x, y: 1, z: h.z, vx: 0, vy: 0, vz: 0, t: 0 };
-    h.ai.hold = 0; this.pickCtrl(true); this.e('check', { t, p: h });
+    const D = this.S[1 - t].find(p => p.man === h.id) || this.near(h.x, h.z, 1 - t).p; this.up = { h, D };
+    this.B = { k: 'held', p: D, x: D.x, y: 1, z: D.z, vx: 0, vy: 0, vz: 0, t: 0 };
+    h.ai.hold = 0; if (this.user >= 0) this.setCtrl(this.user === t ? h : D); this.e('check', { t, p: h, q: D });
   }
+  /* a pass from his man to him, and it's on */
+  checking() {
+    const { h, D } = this.up;
+    if (!this.gave && this.pt > .28) { this.gave = 1; const a = Math.atan2(h.z - D.z, h.x - D.x); D.f = a; this.set(D, 'pass', .26, { a, m: 'chest' }); this.B = { k: 'pass', p: null, by: D, to: h, t: 0, T: .22, x: D.x, y: 1.3, z: D.z, x0: D.x, y0: 1.35, z0: D.z, vx: 0, vy: 0, vz: 0, arc: .05 }; this.e('pass', { p: D, q: h, m: 'chest', check: 1 }); }
+    if (this.holds(h) && this.pt > .66) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
+  }
+  /* a basket, a steal or a ball over the line: play stops, and team t gets it checked up top */
+  stop(t, why, wait) { if (this.ph !== 'live') return; this.ph = 'dead'; this.pt = 0; this.inb = t; this.why = why; this.deadT = wait; this.swept = 0; this.want = null; }
+  /* over the line */
+  isOut(x, z, m = .07) { return Math.abs(x) > K.L + m || Math.abs(z) > K.W + m; }
+  out(t, p) { if (this.ph !== 'live') return; this.e('out', { t, p }); if (this.B.k !== 'held') this.B.k = 'fall'; this.stop(t, 'out', 1); }
   put(p, x, z) { p.x = x; p.z = z; p.y = 0; p.vx = p.vz = p.vy = 0; p.wx = p.wz = p.run = 0; p.oop = null; p.stuck = 0; this.set(p, 'free', 0); }
 
   /* ---------- who the person is playing as ---------- */
@@ -164,8 +176,8 @@ class Sim {
     this.t += dt; this.pt += dt; this.wantPut(); this.since += dt; this.grace = Math.max(0, this.grace - dt);
     BP.mods(this);
     for (const p of this.P) this.tickMeters(p, dt);
-    if (this.ph === 'check' && this.pt > .7) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
-    else if (this.ph === 'dead' && this.pt > .95) this.inbound();
+    if (this.ph === 'check') this.checking();
+    else if (this.ph === 'dead') { if (!this.swept && this.pt > this.deadT - .27) { this.swept = 1; this.e('sweep', { t: this.inb, why: this.why }); } if (this.pt > this.deadT) this.checkBall(this.inb); }
     else if (this.ph === 'call' && this.pt > this.callT) { const f = this.after; this.after = null; f(); }
     else if (this.ph === 'ft') this.freeThrow(dt);
     const live = this.ph === 'live' || this.ph === 'dead';
@@ -194,6 +206,7 @@ class Sim {
   /* what each body is in the middle of doing */
   tick(p, dt) {
     const s = p.st; s.t += dt;
+    if (p.y > 0 && !FLY[s.k]) { p.vy = Math.min(p.vy, 1.5) - K.G * dt; p.y += p.vy * dt; if (p.y <= 0) p.y = p.vy = 0; }                          // caught or stole it in the air: he still comes down
     switch (s.k) {
       case 'free': return;
       case 'move': if (s.t >= s.d) this.set(p, 'free', 0); return;
@@ -226,7 +239,7 @@ class Sim {
       if (p.burst > 0) p.burst -= dt; let v = this.top(p) * p.run * (has ? .87 + .1 * this.q(p, 'drb') + (p.burst > 0 ? .3 : 0) : 1); if (has && p.burst > 0) a *= 2;
       if (p.run > 1.05) a *= 1.3;                                               // turbo: quicker off the mark too
       if (s.k === 'pass' || s.k === 'catch') v *= .7; if (s.k === 'fake') v *= .25;
-      if (p.stuck > 0) v *= .12;
+      if (p.stuck > 0) v *= p.id === this.ctrl && !has ? .62 : .12;                                    // the man you're moving slows down, he never locks up
       if (!has && this.poss !== p.t && b.k === 'held' && p.run > .9 && p.man === b.p?.id) v *= 1 + .05 * this.q(p, 'diq');   // locked in on his man
       tx = p.wx * v; tz = p.wz * v;
     } else if (s.k === 'move') {
@@ -240,7 +253,10 @@ class Sim {
       const dx = tx - p.vx, dz = tz - p.vz, d = hyp(dx, dz), m = a * dt * (tx * p.vx + tz * p.vz < 0 ? 1.5 : 1);
       if (d <= m) { p.vx = tx; p.vz = tz; } else { p.vx += dx / d * m; p.vz += dz / d * m; }
     }
-    p.x = clamp(p.x + p.vx * dt, -K.L - .35, K.L + .35); p.z = clamp(p.z + p.vz * dt, -K.W - .25, K.W + .25);
+    const mine = has && p.id === this.ctrl, wall = has && !mine && this.ph === 'live';                    // the computer knows where the line is
+    if (mine && s.k === 'free') { if (Math.abs(p.z) > K.W - .4 && p.z * p.vz > 0 && Math.abs(p.wz) < .72) p.vz *= .4; if (Math.abs(p.x) > K.L - .4 && p.x * p.vx > 0 && Math.abs(p.wx) < .72) p.vx *= .4; }   // running along it, you stay in. Push at it and you're out
+    p.x = clamp(p.x + p.vx * dt, -K.L - (wall ? -.2 : .75), K.L + (wall ? -.2 : .75)); p.z = clamp(p.z + p.vz * dt, -K.W - (wall ? -.2 : .9), K.W + (wall ? -.2 : .9));
+    if (mine && this.ph === 'live' && p.y < .03 && this.isOut(p.x, p.z)) return this.out(1 - p.t, p);
     /* which way he faces */
     let f = p.f; const v = hyp(p.vx, p.vz);
     if (s.k === 'shoot') f = Math.atan2(-p.z, this.hoop(p.t) - p.x);
@@ -329,8 +345,9 @@ class Sim {
     if (turn) {
       this.poss = p.t; this.since = 0; this.setSpots(p.t, p); this.e('turn', { t: p.t });
       for (const q of this.P) { q.ai.task = null; if (q.st.k === 'scr') this.set(q, 'free', 0); }
-      this.pickCtrl(true);
+      this.pickCtrl(true); if (how !== 'reb') this.stop(p.t, 'steal', .85);                                                    // a turnover gets checked up. A rebound is live
     } else this.pickCtrl(this.user !== p.t && this.user >= 0 && hyp(this.me().x - p.x, this.me().z - p.z) > 3.2);
+    if (this.ph === 'live' && p.y < .05 && this.isOut(p.x, p.z, .2)) this.out(1 - p.t, p);                                                       // his feet were over the line
   }
   /* the dribble stick. left and right cross over, up hesitates and goes, down steps back, a circle spins, a tap goes between the legs */
   flick(p, dir) {
@@ -347,7 +364,7 @@ class Sim {
     if (blink) {
       if (m < .2) { x = fx; z = fz; }
       const l = hyp(x, z) || 1, D = 3.3, x0 = p.x, z0 = p.z; x /= l; z /= l;
-      p.x = clamp(p.x + x * D, -K.L, K.L); p.z = clamp(p.z + z * D, -K.W, K.W);
+      p.x = clamp(p.x + x * D, -K.L + .3, K.L - .3); p.z = clamp(p.z + z * D, -K.W + .3, K.W - .3);
       p.vx = x * spd * .6; p.vz = z * spd * .6; p.f = Math.atan2(z, x);
       this.set(p, 'move', .16, { m: 'blink', vx: p.vx, vz: p.vz, s: 1 }); this.e('blink', { p, x0, z0 });
       for (const q of this.S[1 - p.t]) if (hyp(q.x - x0, q.z - z0) < 2.6) q.stuck = Math.max(q.stuck, .5);
@@ -373,7 +390,7 @@ class Sim {
       const off = .5 * dr + .3 * this.q(p, 'acc') + .2 * this.q(p, 'oiq'), def = .5 * this.q(q, 'diq') + .3 * this.q(q, 'acc') + .2 * this.q(q, 'stl'), wrong = (q.vx * vx + q.vz * vz) < -2.5;
       let k = .17 + .40 * off - .24 * def + (name === p.last2 ? -.10 : .05) + (wrong ? .13 : 0) + (q.st.k === 'steal' ? .38 : 0) - Math.max(0, N.d - 1.6) * .12 + clamp((q.ht - p.ht) * .35, -.05, .16);          // big men have a hard time sliding with a little one
       if (this.cpu(p)) k *= [.4, .6, .85, 1][this.lv.def]; q.shk = Math.min(1, (q.shk || 0) + Math.max(.05, k)); q.shkT = this.t + .75;
-      if (this.has(p, 'cross') || q.shk >= 1) got = 3; else if (q.shk > .6 && this.r.chance(.35)) got = 2; else got = 1;
+      if (this.has(p, 'cross') || q.shk >= 1) got = 3; else if (q.shk > .6 && q.id !== this.ctrl && this.r.chance(.35)) got = 2; else got = 1;
       p.burst = Math.max(p.burst || 0, .55);
       if (got === 3) { q.shk = 0; this.knock(q, -Math.cos(p.f) * .3, -Math.sin(p.f) * .3, 1.4, 'fall'); p.ss.ank++; this.charge(p, 18); this.heat(p, 8); this.e('ankle', { p, q }); }
       else if (got === 2) { this.set(q, 'stum', .55, { a: q.f }); this.charge(p, 8); this.e('shook', { p, q }); }
@@ -436,8 +453,8 @@ class Sim {
   lob(p, q, o = {}) {
     const L = this.lobPlan(p, q);
     if (!L || !this.holds(p)) return;
-    const hx = this.hoop(p.t), a = Math.atan2(q.z, q.x - hx), half = this.hd(p) >= K.HX - .7;       // thrown from half court or deeper
-    if (!o.gb && !o.dud && this.breaker(p, half ? 2 : 1, 'lob', { q })) return;
+    const hx = this.hoop(p.t), a = Math.atan2(q.z, q.x - hx), half = o.half ?? this.hd(p) >= K.HX - .7;       // thrown from half court or deeper
+    if (!o.gb && !o.dud && this.breaker(p, half ? 2 : 1, 'lob', { q, half })) return;
     const por = this.has(p, 'portal');
     this.set(p, 'pass', .36, { a: Math.atan2(-p.z, hx - p.x), m: 'lob' });
     this.B = { k: 'lob', p: null, by: p, to: q, t: 0, T: por ? Math.min(L.T, L.T) : L.T, J: L.J, x: p.x, y: 2.2, z: p.z, x0: p.x, y0: 2.2, z0: p.z, x1: hx + Math.cos(a) * .5, z1: Math.sin(a) * .5, y1: 3.4, v: o.gb ? 1 : o.dud ? 0 : por ? .98 : L.v, gb: o.gb, dud: o.dud, up: L.up,
@@ -490,7 +507,7 @@ class Sim {
     this.set(p, 'steal', .4, { a }); this.e('reach', { p });
   }
   stealTry(p) {
-    const b = this.B, st = this.q(p, 'stl');
+    if (this.ph !== 'live') return; const b = this.B, st = this.q(p, 'stl');
     if (b.k !== 'held' || b.p.t === p.t || this.grace > 0) {
       if ((b.k === 'pass' && !b.free || b.k === 'loose') && hyp(b.x - p.x, b.z - p.z) < 1.1 + .4 * st + p.M.reach && this.r.chance(.3 + .45 * st)) this.take(p, b.by || b.last);
       return;
@@ -519,7 +536,7 @@ class Sim {
     if (this.ph !== 'live' || b.k === 'shot' || h && h.t === p.t && b.k !== 'loose' || this.grace > 0) return;
     if (b.k === 'held' && h.M.shield) { this.e('shield', { p: h, q: p }); p.sc = .8; return; }
     const x0 = p.x, z0 = p.z, a = Math.atan2(T.z - p.z, T.x - p.x);
-    p.x = clamp(T.x - Math.cos(a) * .7, -K.L, K.L); p.z = clamp(T.z - Math.sin(a) * .7, -K.W, K.W); p.f = a;
+    p.x = clamp(T.x - Math.cos(a) * .7, -K.L + .3, K.L - .3); p.z = clamp(T.z - Math.sin(a) * .7, -K.W + .3, K.W - .3); p.f = a;
     this.e('theft', { p, q: h, x0, z0 }); this.take(p, h); this.powerOff(p);
   }
 
@@ -543,8 +560,8 @@ class Sim {
   }
   shootKey(p) { const f = this.canFinish(p); if (this.has(p, 'bolt') && this.hd(p) < 13) return this.finish(p, 'bolt'); if (f) this.finish(p, f); else this.startShot(p); }
   startShot(p, o = {}) {
-    if (!o.ft && !o.gb && !o.dud && this.breaker(p, valueAt(p.t, p.x, p.z), 'shoot', o)) return;
-    const d = this.hd(p), val = o.ft ? 1 : valueAt(p.t, p.x, p.z), hook = this.has(p, 'hook') && val === 1 && !o.ft;
+    if (!o.ft && !o.gb && !o.dud && this.breaker(p, valueAt(p.t, p.x, p.z), 'shoot', Object.assign({ val: valueAt(p.t, p.x, p.z) }, o))) return;       // it's worth what it was worth when time stopped
+    const d = this.hd(p), val = o.ft ? 1 : o.val ?? valueAt(p.t, p.x, p.z), hook = this.has(p, 'hook') && val === 1 && !o.ft;
     let T = (.68 - .15 * this.q(p, 'sho') + (d > 9 ? .05 : 0)) * (hook ? .95 : 1);
     if (this.has(p, 'pop') && this.t - p.caught < 1.3) T = .32; if (this.has(p, 'hood') && val === 1) T = .40; if (o.ft) T = .85;
     const mv = hyp(p.vx, p.vz), away = (p.vx * (this.hoop(p.t) - p.x) - p.vz * p.z) < -1.5;
@@ -602,7 +619,7 @@ class Sim {
     const L = ['tomahawk', 'power', 'windmill', 'reverse', 'cradle', 'spin360'], dk = this.q(p, 'dnk');
     const style = kind === 'lay' ? 'lay' : fly ? 'soar' : kind === 'oop' ? this.r.pick(['tomahawk', 'power', 'reverse']) : this.has(p, 'big') ? 'power' : this.r.pick(L.slice(0, dk > .9 ? 6 : dk > .7 ? 4 : 2));
     this.set(p, 'fin', D + .62, { kind, D, x0: p.x, z0: p.z, x1: hx + Math.cos(a) * off, z1: Math.sin(a) * off, y1, A: (kind === 'lay' ? .14 : (o.y0 > .2 ? .10 : .24) + (o.y0 > .2 ? .05 : .26) * this.q(p, 'ver')) + (fly ? .5 : 0), y0: o.y0 || 0, gb: o.gb, dud: o.dud, style, d0: d, val: o.val || (kind === 'bolt' || fly ? 1 : 1), half: o.half, by: o.by });
-    p.vx = p.vz = 0; p.f = Math.atan2(-p.z, hx - p.x); p.stam = Math.max(0, p.stam - .04);
+    p.vx = p.vz = p.vy = 0; p.f = Math.atan2(-p.z, hx - p.x); p.stam = Math.max(0, p.stam - .04);
     this.e(kind === 'bolt' ? 'bolt' : 'takeoff', { p, kind, style, d });
     if (kind === 'bolt') for (const q of this.S[1 - p.t]) {
       const u = clamp(((q.x - p.x) * (hx - p.x) - (q.z - p.z) * p.z) / (d * d || 1)), g = hyp(p.x + (hx - p.x) * u - q.x, p.z - p.z * u - q.z);
@@ -715,17 +732,9 @@ class Sim {
     this.e('score', { p, val, how, green, by: pas, half });
     if (this.score[t] >= this.to) return this.end(t);
     if (foul) { this.ref.blow(foul, () => this.startFT(p, 1, () => null), 'and1'); return; }
-    this.ph = 'dead'; this.pt = 0; this.inb = 1 - t;
+    this.stop(1 - t, 'score', .95);
     if (p.st.k === 'free') this.set(p, 'cele', .9, { m: this.r.i(0, 5) });
     this.ref.show(p, how);
-  }
-  inbound() {
-    const t = this.inb, hx = this.hoop(1 - t), g = this.handler(t), n = this.near(hx, 0, t).p;
-    this.ph = 'live'; this.pt = 0; this.grace = 1.1; this.poss = t; this.since = 0;
-    for (const p of this.S[t]) if (this.down(p) || p.st.k === 'cele') this.set(p, 'free', 0);
-    n.x = lerp(n.x, clamp(this.B.x, -K.L, K.L), .5); this.gain(n, 'in'); this.setSpots(t, g);
-    if (g !== n) this.passTo(n, g, true);
-    this.e('turn', { t }); this.pickCtrl(true);
   }
   end(t) {
     for (const p of this.P) p.gold = 0;
@@ -761,7 +770,7 @@ class Sim {
     const f = this.ft, to = f.then(); this.ft = null;
     if (this.score[f.p.t] >= this.to) return this.end(f.p.t);
     if (typeof to === 'number') { this.ph = 'call'; this.pt = 0; this.callT = .7; this.after = () => this.checkBall(to); return; }   // technical: play goes on where it was
-    if (ok) { this.ph = 'dead'; this.pt = 0; this.inb = 1 - f.p.t; return; }
+    if (ok) { this.ph = 'live'; return this.stop(1 - f.p.t, 'score', .95); }
     this.ph = 'live'; this.pt = 0; this.grace = 0; this.poss = f.p.t;
   }
 }

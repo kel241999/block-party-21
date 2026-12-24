@@ -28,16 +28,10 @@ function hands(G, p) {
   p.ai.up = null; const s = u.p.st;
   if ((s.k === 'shoot' && G.t - u.at < .3 || s.k === 'fin' && !s.done) && hyp(u.p.x - p.x, u.p.z - p.z) < 3.4 + p.M.blkR) G.jump(p);
 }
+/* the whistle's gone, so to speak: head for where the next one starts */
 function dead(G, p) {
-  const t = p.t;
-  if (G.inb === t) {
-    const g = G.handler(t), hx = G.hoop(1 - t), n = G.near(hx, 0, t).p;
-    if (p === n) go(p, hx - dirOf(1 - t) * -.2 * 0 + dirOf(1 - t) * .3, .9, .8);
-    else if (p === g) go(p, hx + dirOf(t) * 3.6, p.z > 0 ? 2.4 : -2.4, .7, .5);
-    else { const s = G.spot(t, 12 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, .8, .6); }
-  } else {                                                                   // get back
-    const m = G.P[p.man], hx = G.hoop(1 - t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), .95, .5);
-  }
+  if (G.inb === p.t) { const s = G.spot(p.t, 9 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, .62, .6); }
+  else { const m = G.P[p.man], hx = G.hoop(1 - p.t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), .7, .5); }
 }
 /* where a loose ball comes down */
 function drop(b) {
@@ -139,7 +133,7 @@ function handle(G, p, dt) {
     if (act.k === 'lob') { A.plan = null; G.lobAt[t] = G.t + (id === 'portal' ? 2 : r.r(9, 20)); return G.lob(p, act.q); }
     if (act.k === 'screen') { A.scr = G.t + (id === 'stone' ? 3.6 : 6); G.callScreen(p); act.k = 'hold'; }
     if (act.k === 'move') {
-      const side = (D.x - p.x) * -uz + (D.z - p.z) * ux > 0 ? -1 : 1, deep = r.f();
+      const side = Math.abs(p.z) > K.W - 1.9 ? (ux * -p.z > 0 ? 1 : -1) : (D.x - p.x) * -uz + (D.z - p.z) * ux > 0 ? -1 : 1, deep = r.f();
       if (id === 'blink') return G.trick(p, ux * .9 - uz * side * .45, uz * .9 + ux * side * .45, 1);
       if (deep < .16 && n.sho > .55) return G.trick(p, -ux, -uz, 1);
       if (deep < .34) return G.trick(p, ux, uz, 1);
@@ -178,8 +172,8 @@ function offBall(G, p, dt) {
     if (T.k === 'cut') { const s = G.spot(t, 1.5, T.w * dirOf(t) * .9); if (go(p, s.x, s.z, 1, .4) < .5 || T.t > 2.4) { A.task = null; } return; }
   }
   /* near the rim with a step on his man: up he goes, calling for it */
-  if (G.t > (G.callAt && G.callAt[t] || 0) && G.B.p === h && p.st.k === 'free' && p.y <= 0 && G.hd(p) < 3.6 && G.hd(p) > .8 && G.hd(h) > 2.4 && G.hd(h) < 12.5 && h.x * dirOf(t) > 0 && G.since > 1 && !p.M.ghost && p.stuck <= 0) {
-    if (G.r.chance(dt * (.08 + .5 * G.q(p, 'oop')) * (t === G.user ? 1.35 : 1) * (N0(G, p) > 1 ? 1.5 : .7))) { G.callAt = G.callAt || [0, 0]; G.callAt[t] = G.t + G.r.r(6, 13); return void G.callOop(p); }
+  if (G.t > G.callAt[t] && G.B.p === h && p.st.k === 'free' && p.y <= 0 && G.hd(p) < 3.6 && G.hd(p) > .8 && G.hd(h) > 2.4 && G.hd(h) < 12.5 && h.x * dirOf(t) > 0 && G.since > 1 && !p.M.ghost && p.stuck <= 0) {
+    if (G.r.chance(dt * (.2 + 1.1 * G.q(p, 'oop')) * (N0(G, p) > 1 ? 1.5 : .7))) { G.callAt[t] = G.t + G.r.r(8, 14); return void G.callOop(p); }
   }
   /* somebody cuts every couple of seconds */
   if (G.t > (G.cutAt || 0) && h.x * dirOf(t) > 0) {

@@ -18,16 +18,21 @@ function frame(now) {
   }
   V.frame(dt, clamp(acc / DT), { pause: stop, intro: main.in < 1 ? main.in + .0001 : 0, clean: main.mode === 'title' }); if (main.mode === 'game') { UI.frame(G, V, dt); S.crowd(V.W.hype || 0); }
 }
-/* keep it smooth: drop resolution when frames run long, climb back when there's room */
-const Q = [1, .88, .76, .66, .56]; let q = 0, slow = 0, quick = 0, best = 16.7;
+/* Keep it smooth. Look at the last 48 frames: if the usual one runs long, or too many hitch, draw fewer pixels. If there's room to spare for a while, go sharper again.
+   One odd frame never counts, and nothing counts right after loading */
+const Q = [1, .88, .76, .66, .56], D = new Float32Array(48), drops = [0, 0, 0, 0, 0]; let q = 0, di = 0, hold = 0, calm = 0, warm = 90;
+const sharp = () => { if (cfg.gfx) q = cfg.gfx === 1 ? 0 : 3; R.res = Q[q]; R.fine = q < 2 ? 1 : 0; };
+main.sharp = () => { if (!cfg.gfx) { q = 0; drops.fill(0); } di = calm = hold = 0; warm = 40; if (R) sharp(); }; main.warm = () => { warm = 90; di = 0; };
 function pace(dt) {
-  const ms = dt * 1000; if (ms > 120) return; best = Math.min(best * 1.0004 + .002, Math.max(ms, 6.9)); const goal = best < 10.5 ? 12.5 : 19.2; slow = Math.max(0, slow + (ms > goal ? ms > 26 ? 2 : 1 : -.55)); quick = ms < goal * .93 ? quick + 1 : Math.max(0, quick - 6);
-  if (slow > 34 && q < Q.length - 1) { q++; slow = 0; quick = 0; main.floor = (main.floor || 0) + 1; } else if (quick > 900 && q > 0 && (main.floor || 0) < 5) { q--; quick = 0; slow = 0; } R.res = Q[q]; R.fine = q < 2 ? 1 : 0;
+  const ms = dt * 1000; sharp(); if (cfg.gfx || ms > 120 || warm-- > 0) return; D[di++ % 48] = ms; if (di < 48 || di % 24 || hold-- > 0) return;
+  const L = Array.from(D).sort((a, b) => a - b), mid = L[24], late = L[40];
+  if (mid > 19.5 || late > 30) { calm = 0; if (q < 4) { q++; drops[q]++; hold = 1; di = 0; } }
+  else if (mid < 17.8 && late < 21) { if (++calm > 14 && q > 0 && drops[q] < 3) { q--; calm = 0; hold = 1; di = 0; } } else calm = 0;
 }
 /* step by hand, for taking pictures in tests */
 main.by = (n, draw = 1, x = {}) => { const G = V.G; main.in = 1; for (let i = 0; i < n; i++) { V.snap(); if (x.feed) UI.feed(G, V); G.step(); for (const e of G.drain()) hear(e, G); R.skip = i < n - draw; V.frame(DT, 1, { clean: x.clean }); if (main.mode === 'game') UI.frame(G, V, DT); } R.skip = false; };
 main.look = () => lineup(DT);
-main.stats = () => ({ q, res: R.res, best });
+main.stats = () => ({ q, res: R.res });
 
 /* ---------- what you hear and read ---------- */
 const SAY = { half: ['From the parking lot', 'Different zip code', 'Way out there', 'Who shoots that?'], two: ['Butter', 'Wet', 'Pure', 'Splash', 'Cash'], dunk: ['Boom', 'Bring the rim', 'Get out the way', 'Yammed it', 'Broke the block'], oop: ['Alley-oop', 'Sky mail', 'Go get it'], put: ['Put it back', 'Second helping', 'Clean up'], block: ['Nope', 'Not today', 'Get that out', 'Return to sender'], steal: ['Cookies', 'Mine now', 'Gimme that'], ankle: ['Ankles', 'He fell down', 'Call somebody', 'Lost a shoe'] };
@@ -39,6 +44,7 @@ function hear(e, G) {
     case 'release': S.play('whoosh'); if (e.grade === 'green') S.play('green'); break; case 'pass': case 'lob': S.play('pass'); break; case 'floor': S.play('floor', { v: Math.min(8, e.v) }); break;
     case 'trick': S.play('squeak'); if (p.id === G.ctrl) UI.moved(e); break; case 'iron': S.play('rim', { v: e.v }); break; case 'glass': S.play('board', { v: e.v }); break; case 'clank': S.play('rim', { v: 7 }); say('Off the iron', 'Missed the dunk'); break; case 'callup': if (us) S.play('hey'); break; case 'putgot': S.play('slap'); break; case 'tipped': S.play('slap'); break;
     case 'snatch': S.play('block'); say(one(['Took it', 'Plucked it', 'Gimme that shot']), `${p.c.nick} grabbed it out of the air`); break; case 'cap': if (!e.ft) say('Needs a Gamebreaker', 'Only a Gamebreaker wins it', '#ffd45e'); break;
+    case 'sweep': UI.sweep(e.t); S.play('sweep'); break; case 'check': V.first = 1; break; case 'out': S.play('out'); say('Out of bounds', `${UI.teams[e.t].name} ball`, '#ffd45e'); break;
     case 'gb': S.play('gb'); $('#shout').innerHTML = $('#card').innerHTML = ''; if (G.gb && (cfg.gbn || 0) < 2) { G.gb.c = -2.1; cfg.gbn = (cfg.gbn || 0) + 1; UI.save(); } break;                 // a little longer to read it the first times case 'gbhit': S.play('gbhit', { n: e.n }); break; case 'gbok': S.play('gbok'); break; case 'gbwhiff': S.play('buzz'); break; case 'gbfail': S.play('gbfail'); UI.score(e.t, G.score[e.t], 1); break; case 'brick': S.play('brick'); say('Brick', 'An actual brick'); break; case 'air': S.play('laugh'); say('Air ball'); break; case 'fence': S.play('floor', { v: 3 }); break;
     case 'score': UI.score(p.t, G.score[p.t]); point(G); if (e.how === 'dunk' || e.how === 'oop' || e.how === 'put') S.play('dunk', { big: e.how !== 'dunk' || p.on }); else { S.play('net'); S.play('cheer', { v: e.half ? .5 : e.val > 1 ? .28 : .16, d: e.half ? 3 : 1.4 }); } if (e.how === 'oop') say(e.val > 1 ? 'Half-court oop' : one(SAY.oop), `${p.c.nick} from ${e.by ? e.by.c.nick : 'nowhere'}, +${e.val}`, '#ffd45e'); else if (e.how === 'put') say(one(SAY.put), `${p.c.nick}, putback, +${e.val}`, '#ffd45e'); else if (e.half) say(one(SAY.half), `${p.c.nick}, +3`, '#ffd45e'); else if (e.how === 'dunk') say(one(SAY.dunk), `${p.c.nick}, +${e.val}`); else if (e.ft) ; else if (e.val === 2 && e.green) say(one(SAY.two), `${p.c.nick}, +2`, us ? '#7dffb0' : c); break;
     case 'block': S.play('block'); say(one(SAY.block), `${p.c.nick} blocked ${e.q.c.nick}`); break; case 'steal': S.play('slap'); say(one(SAY.steal), p.c.nick); break; case 'ankle': S.play('ooh'); say(one(SAY.ankle), `${p.c.nick} dropped ${e.q.c.nick}`); break; case 'poster': setTimeout(() => S.play('ooh'), 300); break;
@@ -72,7 +78,7 @@ main.play = async again => {
   await begin(j, a, o.b, o.ref, {}); };
 async function begin(j, a, b, ref, x) {
   const G = new BP.Sim(Object.assign({ mode: cfg.mode, line: [five(a, cfg.mode, UI.trio(a.id)), five(b, cfg.mode)], user: 0, lv: cfg.lv, seed: Math.random(), ref }, x)); main.mode = 'load'; V.G = null; await V.load(G, [a, b], cfg.court === '?' ? a.id : cfg.court, (k, t) => { if (j === job) UI.load(k * .97, t); }); if (j !== job) return;
-  const F = R.heads(V.refA ? [...V.A, V.refA] : V.A, 128); V.A.forEach((q, i) => UI.faces[q.c.n] = F[i]); if (ref) UI.faces[ref.n] = F[F.length - 1]; main.mode = 'game'; main.paused = 0; main.end = 0; main.done = 0; main.in = 0; main.gp = null; acc = 0; V.star = null; V.Z = []; V.snap(); V.first = 1; UI.start(G, [a, b]); UI.load(1); busy = 0; S.bpm = { chi: 88, la: 94, bay: 84, mia: 102, sea: 80, ny: 92 }[V.W.id] || 90; S.key = { chi: 0, la: 3, bay: -2, mia: 2, sea: -4, ny: 0 }[V.W.id] || 0; V.sound = (k, o) => S.play(k, o);
+  const F = R.heads(V.refA ? [...V.A, V.refA] : V.A, 128); V.A.forEach((q, i) => UI.faces[q.c.n] = F[i]); if (ref) UI.faces[ref.n] = F[F.length - 1]; main.mode = 'game'; main.paused = 0; main.end = 0; main.done = 0; main.in = 0; main.gp = null; acc = 0; V.star = null; V.Z = []; V.snap(); V.first = 1; UI.start(G, [a, b]); UI.load(1); busy = 0; main.warm(); S.bpm = { chi: 88, la: 94, bay: 84, mia: 102, sea: 80, ny: 92 }[V.W.id] || 90; S.key = { chi: 0, la: 3, bay: -2, mia: 2, sea: -4, ny: 0 }[V.W.id] || 0; V.sound = (k, o) => S.play(k, o);
   setTimeout(() => { if (main.mode === 'game') UI.shout(`${a.name} vs ${b.name}`, ref ? `Ref: ${ref.n}. ${ref.tag}.` : 'First to 21'); }, 500);
 }
 main.pause = v => { if (main.mode !== 'game' || main.done) return; main.paused = v ? 1 : 0; UI.show(v ? 'pause' : ''); if (v) { UI.home = 'pause'; } };

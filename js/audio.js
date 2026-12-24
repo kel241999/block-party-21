@@ -24,6 +24,7 @@ const P = {
   floor: o => { tone(108, 56, .10, Math.min(.42, .05 * o.v)); hiss(560, .8, .05, .10); },
   net: () => { hiss(3300, .7, .20, .34, 'bandpass', A.currentTime, fx, .02, 5200); hiss(1500, .9, .12, .14); },
   rim: o => { const v = Math.min(1, .25 + (o.v || 4) * .11); iron(.24 * v); hiss(900, 1, .06, .18 * v); tone(190, 120, .07, .22 * v, 'triangle'); }, board: o => { const v = Math.min(1, .3 + (o.v || 4) * .1); tone(170, 92, .16, .5 * v, 'triangle'); hiss(420, .9, .09, .28 * v); },
+  sweep: () => { hiss(700, .7, .34, .26, 'bandpass', A.currentTime, fx, .10, 3400); tone(150, 90, .2, .18, 'triangle', A.currentTime + .16); }, out: () => { const t = A.currentTime; tone(330, 320, .16, .22, 'square', t); tone(247, 240, .34, .22, 'square', t + .15); },
   hey: () => { const t = A.currentTime; tone(520, 700, .09, .20, 'sawtooth', t); hiss(1100, 2.4, .16, .30, 'bandpass', t); tone(1175, 1175, .10, .12, 'triangle', t + .02); tone(1568, 1568, .18, .12, 'triangle', t + .10); },
   gb: () => { const t = A.currentTime; tone(70, 26, 1.3, 1, 'sine', t); hiss(240, .6, .9, .6, 'lowpass', t); tone(110, 440, .85, .16, 'sawtooth', t, fx, .3); for (let i = 0; i < 9; i++) tone(58, 40, .16, .7, 'sine', t + .9 + i * .42); },
   gbhit: o => { const t = A.currentTime, f = [0, 784, 988, 1319][o.n] || 784; tone(f, f, .3, .24, 'triangle', t); tone(f * 2, f * 2, .24, .10, 'sine', t); hiss(1800, .8, .06, .4); },
