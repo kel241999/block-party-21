@@ -106,19 +106,25 @@ class Sim {
   takeOut(t) {
     const hx = this.hoop(1 - t), up = this.S[t].filter(p => !this.down(p)), g = up.includes(this.handler(t)) ? this.handler(t) : up[0] || this.S[t][0];
     const n = this.S[t].filter(p => p !== g).sort((a, b) => hyp(a.x - hx, a.z) + (this.down(a) ? 9 : 0) - hyp(b.x - hx, b.z) - (this.down(b) ? 9 : 0))[0];
-    this.ph = 'dead'; this.pt = 0; this.why = 'score'; this.inb = t; this.want = null; this.io = { n, g, got: 0, at: 0, x: Math.sign(hx) * (K.L + .42), z: n.z < 0 ? -1.5 : 1.5 };
-    this.setSpots(t, g); if (this.user === t) this.setCtrl(g);
+    this.ph = 'dead'; this.pt = 0; this.why = 'score'; this.inb = t; this.want = null; this.io = { n, g, near: g, got: 0, at: 0, me: this.user === t, x: Math.sign(hx) * (K.L + .42), z: n.z < 0 ? -1.5 : 1.5 };
+    this.setSpots(t, g); if (this.user === t) this.setCtrl(n);
   }
+  /* yours is up to you: point at who you want and throw it when you're ready. No hurry */
+  throwIn(q) { const io = this.io; if (this.ph !== 'dead' || this.why !== 'score' || !io || !io.me || !io.got) return; if (q && q !== io.n && q.t === io.n.t) io.to = q; io.go = 1; }
   inbounding() {
-    const io = this.io, { n, g } = io, b = this.B, t = this.inb; if (this.pt > .32) this.poss = t;                            // everybody turns to go the other way
+    const io = this.io, { n } = io, b = this.B, t = this.inb; if (this.pt > .32) this.poss = t;                            // everybody turns to go the other way
     if (!io.got) {
       if (this.pt < .3 || (hyp(n.x - b.x, n.z - b.z) > .95 || b.y > 1.9 || this.down(n)) && this.pt < 1.1) return;
       io.got = 1; if (n.st.k !== 'free') { n.y = 0; this.set(n, 'free', 0); } this.B = { k: 'held', p: n, x: n.x, y: 1, z: n.z, vx: 0, vy: 0, vz: 0, t: 0 }; return;
     }
-    if (!io.at) { const d = hyp(n.x - io.x, n.z - io.z); if (d > .28 && this.pt < 1.9) return; if (d > .28) { n.x = io.x; n.z = io.z; } io.at = this.pt; n.vx = n.vz = 0; }
-    n.f = Math.atan2(g.z - n.z, g.x - n.x); if (this.pt < io.at + .14) return;
+    if (!io.at) { const d = hyp(n.x - io.x, n.z - io.z); if (d > .28 && this.pt < 1.9) return; if (d > .28) { n.x = io.x; n.z = io.z; } io.at = this.pt; n.vx = n.vz = 0; this.set(n, 'inb', 1e9); if (io.me) this.e('yours', { p: n }); }
+    if (io.me) {                                                                       // whoever the stick points at, near or far. Let go of it and he keeps the one he's looking at
+      const I = this.inp; let v = -9; if (I.m > .25) for (const q of this.S[t]) { if (q === n) continue; const x = q.x - n.x, z = q.z - n.z, d = hyp(x, z) || 1, c = (x * I.x + z * I.z) / d - d * .002 + (q === io.g ? .02 : 0); if (c > v) { v = c; io.g = q; } }
+      if (io.to) io.g = io.to;
+    }
+    const g = io.g; n.f = wrap(n.f + clamp(wrap(Math.atan2(g.z - n.z, g.x - n.x) - n.f), -.2, .2)); if (this.pt < io.at + .14 || io.me && !io.go) return;
     this.ph = 'live'; this.pt = 0; this.grace = .8; this.since = 0; if (this.down(g)) this.set(g, 'free', 0);
-    this.e('inbound', { p: n, q: g, t }); this.passTo(n, g, true); this.e('turn', { t }); this.pickCtrl(true);
+    this.e('inbound', { p: n, q: g, t }); this.passTo(n, g, hyp(g.x - n.x, g.z - n.z) < 9); this.e('turn', { t }); this.pickCtrl(true);
   }
   /* over the line: play stops, everybody resets, and team t gets it checked up top */
   stop(t, why, wait) { if (this.ph !== 'live') return; this.ph = 'dead'; this.pt = 0; this.inb = t; this.why = why; this.deadT = wait; this.swept = 0; this.want = null; }
@@ -147,6 +153,7 @@ class Sim {
     if (this.ph === 'gb') return this.gbTap();
     if (k === 'power') return void this.power(p);
     if (this.ph === 'ft') { if (k === 'shoot' && this.ft && this.ft.p === p && p.st.k === 'free' && this.pt > .5) { this.startShot(p, { ft: 1 }); } return; }
+    if (this.ph === 'dead' && (k === 'pass' || k === 'lob')) return this.throwIn();
     if (this.ph !== 'live') return;
     if (this.poss === p.t && b.k !== 'loose' && b.k !== 'shot') {
       if (b.k === 'lob' && b.to === p) { if (k === 'shoot' || k === 'lob') this.tap(b); return; }
@@ -173,7 +180,7 @@ class Sim {
   }
   drive(dt) {
     const p = this.me(); if (!p) return;
-    const I = this.inp;
+    const I = this.inp; if (this.ph === 'dead' && this.why === 'score' && p === this.io.n) return void BP.AI.think(this, p, dt, true);                       // he knows where to stand, you do the throwing
     this.idle = I.m > .08 ? 0 : this.idle + dt;
     if (this.poss !== p.t && this.idle > .3 && this.ph === 'live' || p.oop || this.ph === 'dead' || !this.holds(p) && this.B.k !== 'pass' && this.poss === p.t) {
       if (I.m > .08 && !p.oop) { this.steer(p); return; }
@@ -471,7 +478,8 @@ class Sim {
     }
     /* going after somebody's shot: he leaves his feet toward it, not straight up */
     let T = null, m = this.swatR(p); for (const q of this.S[1 - p.t]) if (q.st.k === 'shoot' && !q.st.rel || q.st.k === 'fin' && !q.st.done || q.st.k === 'up') { const d = hyp(q.x - p.x, q.z - p.z); if (d < m) { m = d; T = q; } }
-    if (T && !s.swoop) { s.home = T; s.stay = p.M.long; s.hang = mine && T.st.k === 'shoot'; } else if (hyp(p.wx, p.wz) > .3) { p.vx += p.wx * 1.2; p.vz += p.wz * 1.2; }
+    if (T && !s.swoop) { s.home = T; s.stay = p.M.long; s.hang = mine && T.st.k === 'shoot'; }
+    s.two = !T || !p.M.long && this.r.chance(m < 1.5 ? .52 : .26) ? 1 : 0; s.lh = !s.two && this.r.chance(.38) ? 1 : 0;                                       // two hands when he's square in front of it, one when he has to stretch else if (hyp(p.wx, p.wz) > .3) { p.vx += p.wx * 1.2; p.vz += p.wz * 1.2; }
     this.e('jump', { p, swoop: !!s.swoop });
   }
   steal(p) {

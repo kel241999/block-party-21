@@ -32,8 +32,8 @@ function hands(G, p) {
 function dead(G, p) {
   const t = G.inb, io = G.why === 'score' ? G.io : null;
   if (io && p === io.n) return void go(p, io.got ? io.x : G.B.x, io.got ? io.z : G.B.z, 1.12, .08);
-  if (io && p === io.g) return void go(p, G.hoop(1 - t) + dirOf(t) * 2.2, io.z * 1.7, 1, .3);
-  if (p.t === t) { const s = G.spot(t, 9 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, io ? .95 : .62, .6); }
+  if (io && p === io.near) { const w = io.at ? G.pt - io.at : 0, z = w > .8 ? Math.sin((w - .8) * 1.25) * 4.6 * Math.sign(io.z) : io.z * 1.7; return void go(p, G.hoop(1 - t) + dirOf(t) * (2.2 + Math.min(2.6, w * .8)), w > .8 ? io.z * 1.7 + (z - io.z * 1.7) * Math.min(1, (w - .8) * .8) : z, w > .8 ? .8 : 1, .3); }          // comes to get it, and keeps moving till he does
+  if (p.t === t) { const L = io ? G.S[t].filter(q => q !== io.n && q !== io.near).indexOf(p) : 0, s = io && io.me ? G.spot(t, [6.6, 13.2, 9.5][L] || 9, ([-1, 1, -.6][L] || 1) * Math.sign(io.z) * -5.2) : G.spot(t, 9 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, io ? 1 : .62, .6); }
   else { const m = G.P[p.man], hx = G.hoop(1 - p.t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), io ? .95 : .7, .5); }
 }
 /* where a loose ball comes down */

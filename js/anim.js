@@ -72,7 +72,8 @@ class Actor {
       case 'shoot': rate = st.ty ? 32 : 26; frate = st.ty ? 30 : 26; ball = this.shot(o, st); break;
       case 'fake': { rate = 24; const q = bell(st.t / st.d); this.arms(both(.1, lerp(-.2, .34, q), .26, [.8, -.6, 0], [-.8, .1, .2], [-.1, .8, .5])); T[0] = -.13 + q * .1; ball = this.mid([0, lerp(-.18, .38, q), .3]); break; }
       case 'fin': rate = 38; frate = 34; ball = this.finish(o, st); break;
-      case 'jump': { rate = 22; const r = o.vy > 0 ? 1 : clamp(1 - (o.vy + 1) / -6); this.arms(A.up); if (st.swoop) { T[3] = .5; this.armTo(HL, A.wide.L, .8); } else this.armTo(HL, hand(.3, .34, .16, [1, -.4, 0], [0, 0, 1], [.3, .9, .2]), o.reb ? 0 : .7); T[0] = 0; T[3] = .02; T[6] = -.06; T[9] = -.4; const h = Math.min(1, o.y * 2.2); this.legTo(FL, [.12, .10, -.16, .7, .1, .1, 1], h); this.legTo(FR, [-.11, .04, .02, .85, -.1, -.1, 1], h); if (o.y < .03 && st.t < .1) T[0] = -.2; if (o.holds) ball = this.mid([0, .62, .14]); break; }
+      case 'jump': rate = 30; frate = 26; ball = this.leap(o, st, dt); break;
+      case 'inb': { rate = 16; const z = Math.sin(this.t * 2.3); T[0] = -.05 + z * .008; T[3] = .08; T[6] = .05; T[9] = -.12; this.arms(both(.118, .16 + z * .025, .30, [.95, -.45, -.1], [-.98, 0, .2], [-.05, .6, .8])); this.legs([.16, 0, .10, 0, .2, .2, 1], [-.17, 0, -.10, .12, -.2, -.2, 1]); if (o.holds) ball = { h: 'R' }; break; }          // out of bounds, looking for somebody
       case 'up': {                                                                       // calling for a lob, then up to get it
         rate = 20; const q = clamp(st.t / st.g), z = Math.sin(st.t * 15) * .04;
         if (st.t < st.g) { T[0] = -.27 * bell(q * .9 + .1); T[3] = .34 * q; T[6] = .10; T[9] = -.35; this.arms(A.ready); this.armTo(HR, hand(-.20 + z, .70, .10, [-1, 0, 0], [0, 0, 1], [0, 1, .1]), 1); this.armTo(HL, hand(.34, -.34, -.20, [.5, 0, -1], [-1, 0, .1], [.1, -1, -.2]), .8); }

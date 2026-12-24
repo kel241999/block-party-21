@@ -122,6 +122,12 @@ layout(location=0)in vec3 aP;uniform mat4 uLP,uM;void main(){gl_Position=uLP*uM*
   deepB: [`${HEAD}
 layout(location=0)in vec3 aP;layout(location=3)in uvec4 aB;uniform mat4 uLP;uniform vec4 uB[54];
 void main(){vec4 q=vec4(aP,1.);int a=int(aB.x)*3,b=int(aB.y)*3;float w=float(aB.z)/255.;if(a==b)w=1.;gl_Position=uLP*vec4(w*vec3(dot(uB[a],q),dot(uB[a+1],q),dot(uB[a+2],q))+(1.-w)*vec3(dot(uB[b],q),dot(uB[b+1],q),dot(uB[b+2],q)),1.);}`, `${HEAD}void main(){}`],
+  /* where somebody just was, in light */
+  echo: [`${HEAD}
+layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=3)in uvec4 aB;uniform mat4 uVP;uniform vec4 uB[54];out vec3 vN,vP;
+void main(){vec4 q=vec4(aP,1.),n=vec4(aN,0.);int a=int(aB.x)*3,b=int(aB.y)*3;float w=float(aB.z)/255.;if(a==b)w=1.;
+vec3 p=w*vec3(dot(uB[a],q),dot(uB[a+1],q),dot(uB[a+2],q))+(1.-w)*vec3(dot(uB[b],q),dot(uB[b+1],q),dot(uB[b+2],q));vN=w*vec3(dot(uB[a],n),dot(uB[a+1],n),dot(uB[a+2],n))+(1.-w)*vec3(dot(uB[b],n),dot(uB[b+1],n),dot(uB[b+2],n));vP=p;gl_Position=uVP*vec4(p,1.);gl_Position.z+=.004*gl_Position.w;}`,
+  `${HEAD}in vec3 vN,vP;uniform vec3 uEye,uC;uniform float uK,uLdr;out vec4 o;void main(){float f=1.-abs(dot(normalize(vN),normalize(uEye-vP)));vec3 c=uC*(.16+1.25*pow(f,1.8))*uK;if(uLdr>0.)c=pow(min(c,vec3(1.)),vec3(.6));o=vec4(c,0.);}`],
   sky: [`${HEAD}
 out vec2 vU;out vec3 vP;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vU=p;vP=vec3(0.);gl_Position=vec4(p,.99999,1.);}`,
   `${HEAD}in vec2 vU;in vec3 vP;${LIGHT}
@@ -356,6 +362,8 @@ void main(){float e=1./1024.;float h=H(vU),x=H(vU+vec2(e,0.)),y=H(vU+vec2(0.,e))
     gl.disable(gl.CULL_FACE); P = this.P.sky; gl.useProgram(P.p); this.light(P); gl.uniformMatrix4fv(P.u.uIV, false, this.inv(this.VP)); gl.uniform1f(P.u.uGain, E.skyK || 1); this.tex(0, E.sky); gl.bindVertexArray(this.nova); gl.drawArrays(gl.TRIANGLES, 0, 3);
     P = this.P.world; gl.useProgram(P.p); this.light(P); for (const s of S) if (s.late) this.item(P, s, I);
   }
+  /* a blur of light where a body was. bones: a copy of the pose he had there */
+  echo(m, bones, c, k) { const L = this.el || (this.el = []); L[this.en = (this.en || 0) + 1, this.en - 1] = { m, bones, c, k }; }
   spark(x, y, z, size, r, g, b, a, cell = 0, rot = 0, add = 0, mode = 0, sx = 1) {
     if (this.sn >= this.maxS) return; const d = this.sd; let i = this.sn++ * 12; d[i++] = x; d[i++] = y; d[i++] = z; d[i++] = size; d[i++] = r; d[i++] = g; d[i++] = b; d[i++] = add ? -a : a; d[i++] = rot; d[i++] = cell; d[i++] = sx; d[i] = mode;
   }
@@ -371,7 +379,9 @@ void main(){float e=1./1024.;float h=H(vU),x=H(vU+vec2(e,0.)),y=H(vU+vec2(0.,e))
   }
   /* sparks, ribbons, shields; then develop the film */
   finish(atlas, bubbles) {
-    const gl = this.gl; if (this.lost || this.skip) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.disable(gl.CULL_FACE);
+    const gl = this.gl, en = this.en; this.en = 0; if (this.lost || this.skip) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (en) { const P = this.P.echo, u = P.u; gl.useProgram(P.p); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.uniformMatrix4fv(u.uVP, false, this.VP); gl.uniform3fv(u.uEye, this.cam.eye); gl.uniform1f(u.uLdr, this.hdr ? 0 : 1); for (let i = 0; i < en; i++) { const e = this.el[i]; gl.uniform4fv(u.uB, e.bones); gl.uniform3fv(u.uC, e.c); gl.uniform1f(u.uK, e.k); this.go(e.m, e.m.body); } }
+    gl.disable(gl.CULL_FACE);
     if (bubbles && bubbles.length) { const P = this.P.bubble; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.VP); gl.uniform3fv(P.u.uEye, this.cam.eye); gl.uniform1f(P.u.uTime, this.t); for (const b of bubbles) { gl.uniform4f(P.u.uAt, b.x, b.y, b.z, b.r); gl.uniform3fv(P.u.uSq, b.sq || [1, 1, 1]); gl.uniform3fv(P.u.uC, b.c); gl.uniform1f(P.u.uK, b.k); this.go(this.sphere); } }
     if (this.sn && atlas) { const P = this.P.spark; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.VP); gl.uniform3fv(P.u.uR, this.R); gl.uniform3fv(P.u.uU, this.U); gl.uniform1f(P.u.uLdr, this.hdr ? 0 : 1); this.tex(0, atlas); gl.bindVertexArray(this.sva); gl.bindBuffer(gl.ARRAY_BUFFER, this.sb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.sd, 0, this.sn * 12); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.sn); }
     if (this.ln) { const P = this.P.line; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uVP, false, this.VP); gl.bindVertexArray(this.lva); gl.bindBuffer(gl.ARRAY_BUFFER, this.lb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.ld, 0, this.ln * 8); gl.drawArrays(gl.TRIANGLES, 0, this.ln); }

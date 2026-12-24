@@ -72,7 +72,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-l
 #bug i.down{animation:lose .9s}@keyframes lose{0%,60%{color:#ff3b2b;transform:scale(1.6)}}
 #bal{position:absolute;left:0;top:0;width:52px;height:8px;border-radius:4px;background:#0b090dcc;padding:2px;opacity:0;transition:opacity .15s;will-change:transform}#bal i{display:block;height:4px;border-radius:2px;width:0}
 #flag{position:absolute;left:0;top:0;opacity:0;font:400 27px/1 var(--tagf);color:#ffd45e;text-shadow:0 2px 0 #000a,0 0 12px #000;padding-bottom:13px;will-change:transform;white-space:nowrap}#flag::after{content:"";position:absolute;left:50%;bottom:0;margin-left:-9px;border:9px solid transparent;border-top-color:#ffd45e;border-bottom:0}#flag.on{opacity:1;animation:flg .28s infinite alternate}@keyframes flg{to{color:#fff}}
-#kshoot.hot{background:#ffc22ee0!important;color:#171005!important;text-shadow:none!important;border-color:#fff!important;animation:beat2 .3s infinite alternate}
+#kpass.hot{background:#ffc22ee0!important;color:#171005!important;text-shadow:none!important;border-color:#fff!important;animation:beat2 .45s infinite alternate}#kshoot.hot{background:#ffc22ee0!important;color:#171005!important;text-shadow:none!important;border-color:#fff!important;animation:beat2 .3s infinite alternate}
 #hud.gb #pad,#hud.gb #stick,#hud.gb #mine,#hud.gb #theirs,#hud.gb #tag,#hud.gb #meter,#hud.gb #flag,#hud.gb #mv{opacity:0!important;pointer-events:none}#hud.gb #pad *{pointer-events:none}
 #gb{position:fixed;inset:0;display:grid;place-items:center;touch-action:none;cursor:pointer;background:radial-gradient(circle at 50% 50%,#0000 22%,#0a0608c0 70%,#0a0608f0);animation:gbin .35s}@keyframes gbin{from{opacity:0}}
 #gb canvas{width:min(84vw,54vh);height:min(84vw,54vh)}

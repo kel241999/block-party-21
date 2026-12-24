@@ -141,6 +141,32 @@ A.stretchOut = function (o, st, done, land) {
   if (st.lh) { this.mirror(); return o.holds && !done ? { h: 'L' } : null; } return o.holds && !done ? { h: 'R' } : null;
 };
 
+/* ---------- going up after somebody else's shot, or a rebound: two hands or one ---------- */
+const LP = {                                                                        // seconds since he left the floor, up to the top at .38, then the way down
+  T: [[.06, [-.20, 0, -.02, .24, 0, 0, .14, 0, 0, -.38, 0, 0]], [.20, [.02, 0, 0, -.02, 0, 0, -.06, 0, 0, -.42, 0, 0]], [.38, [.03, 0, .02, -.05, 0, 0, -.14, 0, 0, -.42, 0, 0]], [.70, [.01, 0, 0, .05, 0, 0, .06, 0, 0, -.22, 0, 0]]],
+  L: [[.05, [.15, 0, .05, 0, .2, .25, 1]], [.20, [.12, .03, -.14, .85, .1, .15, 1]], [.38, [.12, .16, -.12, .8, .1, .15, 1]], [.70, [.15, .02, .06, .4, .1, .2, 1]]], R: [[.05, [-.15, 0, -.03, 0, -.2, -.25, 1]], [.20, [-.12, .12, -.30, 1.1, -.1, -.1, 1]], [.38, [-.13, .34, -.34, 1.25, -.1, -.1, 1]], [.70, [-.15, .05, -.04, .5, -.1, -.2, 1]]],
+  one: [[.05, h(-.32, -.38, -.12, [-.5, 0, -1], [.9, 0, .2], [0, -.9, -.4])], [.18, h(-.18, .58, .12, [-1, -.2, .1], [.1, 0, 1], [0, 1, .1])], [.38, h(-.13, .86, .15, [-1, -.1, 0], [0, -.1, 1], [0, 1, .12])], [.70, h(-.24, .50, .22, [-.9, -.5, 0], [0, -.2, 1], [-.1, .9, .4])]],
+  off: [[.05, h(.30, -.36, -.06, [.5, 0, -1], [-.9, 0, .2], [0, -.9, -.4])], [.18, h(.32, .14, .20, [.8, -.6, 0], [0, 0, 1], [.3, .9, .2])], [.38, h(.44, -.02, .12, [.6, -.7, -.2], [-.1, -.2, 1], [.7, .5, .3])], [.70, h(.38, .0, .18, [.7, -.7, -.2], [0, -.4, 1], [.4, .5, .7])]],
+  two: [[.05, h(-.30, -.38, -.10, [-.5, 0, -1], [.9, 0, .2], [0, -.9, -.4])], [.18, h(-.15, .58, .16, [-1, -.2, .1], [.15, 0, 1], [.05, 1, .1])], [.38, h(-.125, .84, .19, [-1, -.1, 0], [.12, -.05, 1], [.08, 1, .08])], [.70, h(-.20, .48, .28, [-.9, -.5, 0], [.1, -.1, 1], [0, .9, .4])]]
+};
+const lTWO = two(LP.two), DOWN1 = h(.10, .22, .56, [-.8, -.7, .2], [.25, -.6, .8], [.55, .1, .85]), DOWN2 = h(-.14, .12, .54, [-.9, -.6, .1], [.2, -.7, .75], [.1, .1, 1]), lDOWN2 = mh(DOWN2);
+A.leap = function (o, st, dt) {
+  const T = this.T; if (this.from0 !== st) { this.from0 = st; this.K0 = Float32Array.from(this.P); this.gt = 9; if (st.lh) { T.set(this.P); this.mirror(); this.K0.set(T); this.wantL = this.wantR = 0; } }
+  const u = Math.min(st.t, .38) + (o.vy < -1 && st.t > .2 ? clamp((-o.vy - 1) / 4.5) * .32 : 0), get = (K, n, at) => { const v = curve(K, u, n, this.K0, at); for (let i = 0; i < n; i++) T[at + i] = v[i]; };
+  get(LP.T, 12, 0); get(LP.L, 7, FL); get(LP.R, 7, FR); get(st.two ? LP.two : LP.one, 12, HR); get(st.two ? lTWO : LP.off, 12, HL); let ball = null;
+  if (!st.two) { const k = clamp((u - .1) / .25); T[4] += .08 * k; T[7] += .10 * k; T[8] -= .16 * k; }                        // one arm goes higher when the shoulder goes with it
+  if (st.swoop) { T[3] = .5; this.armTo(HL, h(.6, -.05, -.2, [.2, -1, -.4], [0, -.6, .6], [.9, 0, -.3]), .8); }
+  const H = st.hit; if (H && !o.holds) {                                             // hand to ball, then right through it
+    const q = st.t - H.t, w = 1 - ease(clamp((q - .05) / .07)), f = ease(clamp((q - .04) / .11)) * (1 - ease(clamp((q - .34) / .2))), sx = Math.sin(o.f) * .11, sz = -Math.cos(o.f) * .11, m = st.lh ? -1 : 1; this.wantR = w; this.gR = [H.x - (st.two ? sx * m : 0), H.y, H.z - (st.two ? sz * m : 0)]; if (st.two) { this.wantL = w; this.gL = [H.x + sx * m, H.y, H.z + sz * m]; }
+    this.armTo(HR, st.two ? DOWN2 : DOWN1, f); if (st.two) this.armTo(HL, lDOWN2, f); T[3] += .10 * f; T[6] += (st.two ? .46 : .36) * f; if (!st.two) { T[8] += .55 * f; T[7] -= .14 * f; T[4] -= .06 * f; } T[9] += .10 * f; this.legTo(FL, [.14, .22, .06, .5, .1, .2, 1], f * .8); this.legTo(FR, [-.14, .30, .12, .5, -.1, -.2, 1], f * .8);
+  }
+  this.gt = o.holds ? this.gt > 5 ? 0 : this.gt + dt : 9;
+  if (o.holds) {                                                                    // he's got it: pull it down and put the elbows out
+    const k = ease(clamp(this.gt / .24)); this.armTo(HR, h(-.115, lerp(.70, .06, k), lerp(.18, .30, k), [-1, lerp(-.1, .15, k), 0], [.98, 0, .2], [.05, lerp(1, .5, k), lerp(.1, .8, k)]), 1); this.armTo(HL, h(.115, lerp(.70, .06, k), lerp(.18, .30, k), [1, lerp(-.1, .15, k), 0], [-.98, 0, .2], [-.05, lerp(1, .5, k), lerp(.1, .8, k)]), 1); T[6] = lerp(T[6], .20, k); T[8] = 0; ball = { h: 'R' };
+  }
+  if (st.lh) { this.mirror(); ball = flipB(ball); } return ball;
+};
+
 /* ---------- floaters, hooks and fadeaways ---------- */
 const FT = { T: [[.42, [-.13, 0, 0, .14, 0, .06, .14, 0, .06, -.30, 0, 0]], [1, [0, 0, 0, .04, .02, -.10, .0, 0, -.12, -.36, 0, 0]], [1.7, [.02, 0, 0, -.03, .02, -.10, -.08, .04, -.16, -.40, 0, 0]], [2, [.02, 0, 0, -.02, .02, -.08, -.04, .04, -.14, -.38, 0, 0]]],
   L: [[.4, [.10, 0, .24, 0, .05, .1, 1]], [1, [.10, .04, -.20, .7, .05, .1, 1]], [1.5, [.12, .06, -.22, .95, .05, .1, 1]], [2, [.13, .04, -.10, .8, .1, .1, 1]]], R: [[.45, [-.11, .16, -.24, .8, 0, -.1, 1]], [1, [-.12, .44, .18, .35, 0, -.1, 1]], [1.6, [-.13, .46, .14, .5, 0, -.12, 1]], [2, [-.13, .28, .08, .6, 0, -.12, 1]]],

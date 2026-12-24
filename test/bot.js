@@ -4,14 +4,14 @@ const cnt = {}; let shots = 0, greens = 0, gmade = 0, fireShots = 0, fireMiss = 
 for (let g = ONLY < 0 ? 0 : ONLY; g < (ONLY < 0 ? N : ONLY + 1); g++) {
   const mode = g % 3 === 2 ? 5 : 3, a = BP.TEAMS[g % 6], b = BP.TEAMS[(g + 1 + (g / 6 | 0) % 5) % 6], ln = t => mode === 5 ? t.p : g % 2 ? t.trio.map(i => t.p[i]) : [0, 1, 2, 3, 4].filter(i => !t.trio.includes(i)).concat(t.trio[0]).map(i => t.p[i]), r = new U.Rng('bot' + g);
   const G = new BP.Sim({ mode, line: [ln(a), ln(b)], user: 0, seed: 'b' + g, ref: g % 2 ? BP.REFS[g % 8] : null, lv: { win: g % 4, sho: g % 4, def: g % 4, pow: g % 4 } }); let rolled = 0, need = null, gbs = null, gbe = null, gbf = 0, gsc = null, won = 0, held = 0, still = 0, lastS = '', stuck = 0, flying = null;
-  for (let i = 0; i < 60 * 60 * 30 && G.ph !== 'over'; i++) {
+  for (let i = 0; i < 60 * 60 * 75 && G.ph !== "over"; i++) {
     const me = G.me();
     if (i % 11 === 0) { const q = r.f(); if (q < .6) { const h = G.hoop(0), x = h - me.x + r.r(-4, 4), z = -me.z + r.r(-4, 4), l = Math.hypot(x, z) || 1; G.inp = { x: x / l, z: z / l, m: r.f(), sprint: r.chance(.5) }; } else if (q < .75) G.inp = { x: 0, z: 0, m: 0 }; else { const t = r.r(0, 6.28); G.inp = { x: Math.cos(t), z: Math.sin(t), m: 1, sprint: r.chance(.5) }; } }
     if (G.ph === 'gb') { const g = G.gb; if (g !== gbs) { gbs = g; gbe = [0, 1, 2].map(() => r.n(.05)); gbf = g.at[1] + r.n(.06); cnt.gbtries = (cnt.gbtries || 0) + 1; gsc = G.score.slice(); } if (g.mine ? g.n < 3 && g.c >= g.at[g.n] + gbe[g.n] : g.foe && g.swing === null && g.c >= gbf) G.press('shoot'); }
     if (held) { const s = me.st; if (s.k !== 'shoot' || s.rel) { held = 0; } else if (s.t >= s.T + s.err) { G.lift('shoot'); held = 0; } }
     else if (r.chance(.045)) { const k = r.pick(['shoot', 'shoot', 'pass', 'lob', 'move', 'move', 'screen', 'power']); G.press(k, k === 'move' ? r.pick(['left', 'right', 'up', 'down', 'tap', 'tap', 'spinL', 'spinR', 'upL', 'upR', 'dnL', 'dnR']) : 0); if (k === 'shoot') { if (me.st.k === 'shoot') { held = 1; me.st.err = r.n(.05); } else G.lift('shoot'); } }
     if (G.ph === 'ft' && G.ft && G.ft.p === me && me.st.k === 'free' && G.pt > 1) { G.press('shoot'); if (me.st.k === 'shoot') { held = 1; me.st.err = r.n(.05); } }
-    G.step();
+    G.step(); if (G.ph === 'dead' && G.why === 'score' && G.io.me && G.io.at && !G.io.go && need) { need[1] += 1 / 60; cnt.held = (cnt.held || 0) + 1 / 60; }                    // yours to hold as long as you like
     for (const e of G.drain()) { if (e.k === 'whistle' || e.k === 'over') need = null; else if (e.k === 'score' && !e.ft && G.ph !== 'over' && G.ph !== 'call') need = ['inbound', G.t, 1 - e.p.t, e.p.t ? 1 : -1]; else if (e.k === 'out') need = ['check', G.t, e.t];
       if (e.k === 'inbound' || e.k === 'check') { if (need) { if (need[0] !== e.k) note('WRONG RESTART', need[0] + ' wanted, got ' + e.k); if (need[2] !== e.t) note('BALL TO THE WRONG TEAM', need.join()); if (e.k === 'inbound' && Math.abs(e.p.x) < 14.325) note('THREW IT IN FROM INSIDE', e.p.x.toFixed(1)); if (e.k === 'inbound' && Math.sign(e.p.x) !== (e.t ? 1 : -1)) note('WRONG BASELINE', e.p.x.toFixed(1)); wait0 += G.t - need[1]; waits++; } need = null; }
       if (need && G.t - need[1] > 2.4 && G.ph !== 'gb') { note('NEVER RESTARTED AFTER ' + need[0], 'game ' + g + ' t ' + G.t.toFixed(1)); need = null; }

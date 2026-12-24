@@ -162,10 +162,14 @@ S.swat = function (p, k = 1) {
 };
 S.blocked = function (q, p, at) {
   q.ss.blk++; this.charge(q, 22); this.heat(q, 15); this.douse(p); this.heat(p, -30);
-  const s = this.hoop(p.t) > 0 ? -1 : 1, hard = this.r.chance(.45 + .4 * Math.max(0, tall(q))), a = at || { x: p.x, y: p.y + p.ht * 1.25, z: p.z };
-  this.B = { k: 'loose', p: null, x: a.x, y: a.y, z: a.z, vx: s * this.r.r(hard ? 6 : 2, hard ? 12 : 5), vy: this.r.r(1, hard ? 5.5 : 4), vz: this.r.r(-5, 5), t: 0, last: p, tt: q.t, reb: 1, sid: this.sid = (this.sid || 0) + 1 };                 // off his hand and out, the shooter keeps it
+  const s = this.hoop(p.t) > 0 ? -1 : 1, two = q.st.k === 'jump' && q.st.two ? 1 : 0, hard = !two && this.r.chance(.58 + .35 * Math.max(0, tall(q))), a = at || { x: p.x, y: p.y + p.ht * 1.25, z: p.z }, keep = two && this.r.chance(.26 + .20 * this.q(q, 'str') + .18 * Math.max(0, tall(q)));
+  if (q.st.k === 'jump') { q.st.hit = { t: q.st.t, x: a.x, y: a.y, z: a.z }; if (!q.st.home) q.st.home = p; }
+  if (keep) {                                                                       // both hands on it, and it's coming down with him
+    if (p.st.k === 'fin' && !at) { p.st.done = 1; p.vy = 0; } this.e('block', { p: q, q: p, two, keep, late: !!at }); return void this.gain(q, 'blk');
+  }
+  this.B = { k: 'loose', p: null, x: a.x, y: a.y, z: a.z, vx: s * (two ? this.r.r(1, 3.4) : this.r.r(hard ? 6 : 2.4, hard ? 12 : 5.5)), vy: two ? this.r.r(-1.5, 1.8) : this.r.r(1, hard ? 5.5 : 4), vz: two ? this.r.r(-2, 2) : this.r.r(-5, 5), t: 0, last: p, tt: q.t, reb: 1, sid: this.sid = (this.sid || 0) + 1 };                 // off his hand and out, the shooter keeps it
   if (p.st.k === 'fin' && !at) { p.st.done = 1; p.vy = 0; }
-  this.e('block', { p: q, q: p, hard, late: !!at });
+  this.e('block', { p: q, q: p, hard, two, late: !!at });
 };
 /* whoever can get to a loose ball first, and wants it most */
 S.grab = function (b) {
