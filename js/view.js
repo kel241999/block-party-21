@@ -77,6 +77,8 @@ class View {
       case 'iron': { const n = this.iron[e.s > 0 ? 0 : 1], k = clamp(e.v / 8) * .045; if (n.k * Math.exp(-n.t * 7) < k) { n.t = 0; n.k = k; n.deep = 0; } if (e.v > 2.2) this.burst(e.x, e.y - .1, e.z, Math.min(9, 2 + e.v | 0), [1, .72, .35], { v: 1.6 + e.v * .25 }); break; }
       case 'glass': if (e.v > 1.5) this.puff({ x: e.x + e.s * .1, y: e.y, z: e.z, a: .1, b: .42, life: .2, c: [1, 1, 1], al: .8, cell: 4 }); break;
       case 'snatch': this.burst(p.x, p.y + 2.5, p.z, 22, [1, .95, .8], { v: 5 }); this.kick(.3); this.hypeUp(.8); break;
+      case 'dome': this.burst(e.x, e.y, e.z, 20, [1, .9, .3], { v: 5 }); this.puff({ x: e.x, y: e.y, z: e.z, a: .2, b: 1.1, life: .28, c: [1, 1, 1], al: 2, cell: 5 }); this.kick(.3); this.hypeUp(1); this.slowmo(.4, .4); break;
+      case 'nutmeg': this.dust(e.q.x, e.q.z, 8, 1.1); this.hypeUp(1); this.slowmo(.45, .4); break;
       case 'putgot': this.burst(this.G.B.x, 3, this.G.B.z, 14, [1, .85, .4], { v: 4 }); break;
       case 'callup': this.wave(p.x, p.z, [1, .8, .2], 1.6, .5); break;
       case 'gb': this.flash = { t: 0, c: [1, .8, .3] }; this.gw = this.gw || 0; this.gt = 0; break;
@@ -123,6 +125,7 @@ class View {
       if (on) { const c = col(BP.POWERS[on].col); rim = rim || [c[0], c[1], c[2], (on === 'big' ? .24 : .46) + .12 * Math.sin(this.t * 8)]; this.aura(a, p, on, c, x, y, z, it, bub, D, o.pause ? 0 : sdt); if (on === 'slow') slow = 1; }
       for (const q of G.S[p.t]) if (q !== p && q.on && ['brk', 'crown', 'rain'].includes(q.on.id)) { const c = col(BP.POWERS[q.on.id].col); rim = rim || [c[0], c[1], c[2], .55]; if (q.on.id === 'brk' && hyp(p.vx, p.vz) > 4 && !o.pause) this.speed(a, c); }
       if (p.st.k === 'stone') { a.gray = lerp(a.gray || 0, 1, 1 - Math.exp(-dt * 16)); rim = null; } else a.gray = lerp(a.gray || 0, 0, 1 - Math.exp(-dt * 8)); if (a.gray > .02) it.stone = a.gray;
+      if (p.st.daze && !o.pause) for (let i = 0; i < 3; i++) { const u = this.t * 5 + i * 2.1; this.puff({ x: x + Math.cos(u) * .24, y: y + p.ht + .10 + Math.sin(u * 2) * .03, z: z + Math.sin(u) * .24, a: .07, b: .07, life: .001, c: [1, .85, .2], al: 1.8, cell: 5, rot: u }); }                    // seeing stars
       if (gb && gb.p === p || p.gold) rim = [1, .60, .08, .5 + .15 * Math.sin(this.t * 9)];
       if (rim) it.rim = rim; B.push(it);
     }

@@ -131,17 +131,17 @@ function handle(G, p, dt) {
     }
     if (A.hold > 1.1 && d < 11 && G.t > (A.scr || 0)) opt(.36 + .1 * pat + (id === 'stone' ? 1.2 : 0), 'screen');
     if (act.k === 'shoot') return G.startShot(p);
-    if (act.k === 'finish') return G.shootKey(p);
+    if (act.k === 'finish') return fin === 'lay' && G.euroOK(p) && r.chance(.65) ? G.finish(p, 'lay', { euro: r.chance(.5) ? 1 : -1 }) : G.shootKey(p);
     if (act.k === 'pass') { A.plan = null; return G.passTo(p, act.q); }
     if (act.k === 'lob') { A.plan = null; G.lobAt[t] = G.t + (id === 'portal' ? 2 : r.r(9, 20)); return G.lob(p, act.q); }
     if (act.k === 'screen') { A.scr = G.t + (id === 'stone' ? 3.6 : 6); G.callScreen(p); act.k = 'hold'; }
     if (act.k === 'move') {
-      const side = Math.abs(p.z) > K.W - 1.9 ? (ux * -p.z > 0 ? 1 : -1) : (D.x - p.x) * -uz + (D.z - p.z) * ux > 0 ? -1 : 1, deep = r.f();
+      const side = Math.abs(p.z) > K.W - 1.9 ? (ux * -p.z > 0 ? 1 : -1) : (D.x - p.x) * -uz + (D.z - p.z) * ux > 0 ? -1 : 1, f = r.f(), use = k => G.trick(p, -uz * side, ux * side, 1, k);
       if (id === 'blink') return G.trick(p, ux * .9 - uz * side * .45, uz * .9 + ux * side * .45, 1);
-      if (deep < .16 && n.sho > .55) return G.trick(p, -ux, -uz, 1);
-      if (deep < .34) return G.trick(p, ux, uz, 1);
-      if (deep < .46) return G.trick(p, 0, 0, 0);
-      return G.trick(p, -uz * side + ux * .2, ux * side + uz * .2, 1);
+      const t = G.tapMove(p); if ((t === 'dome' || t === 'nutmeg') && r.chance(.7)) return G.trick(p, 0, 0, 0, t);
+      const bag = p.c.bag.filter(k => k === 'yoyo' || k === 'dspin' || k === 'snatch' && n.sho > .5); if (bag.length && f < .32) return use(r.pick(bag));
+      if (f < .44 && n.sho > .55) return use('step'); if (f < .57) return use('spin'); if (f < .68) return G.trick(p, 0, 0, 0, 'tween');
+      return use(side === p.hand ? 'inout' : 'cross');
     }
     A.plan = act.k === 'drive' ? { k: 'drive' } : A.plan && A.plan.k === 'probe' && r.chance(.7) ? A.plan : { k: 'probe', w: clamp(p.z * s + r.r(-2.6, 2.6), -4.6, 4.6), d: clamp(8.9 - pat * 1.6 + r.r(-.8, .7), 6, 9.8) };
   }

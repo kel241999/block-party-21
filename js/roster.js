@@ -120,6 +120,23 @@ BP.REFS = [
     say: ['Wait, go back. That was a foul.', 'Chat says foul.', 'Foul! From earlier!', 'Hold on, buffering\u2026 foul.', 'Smash that like. Also, foul.'] }
 ];
 
+/* Moves only some of them have. Everybody has the crossover, in and out, hesitation, step back, spin and between the legs */
+BP.MOVES = {
+  yoyo:   { n: 'Yo-yo', how: 'Flick up and to a side', s: 'Throws it way out front, then yanks it back across.' },
+  snatch: { n: 'Snatchback', how: 'Flick down and to a side', s: 'Rips it back and away. The next shot gets a bigger green.' },
+  wrap:   { n: 'Wraparound', how: 'Tap while you\u2019re running', s: 'All the way around his back without slowing down.' },
+  dspin:  { n: 'Double spin', how: 'Circle, and keep circling', s: 'Spins twice. Nobody gets a hand on it.' },
+  nutmeg: { n: 'Nutmeg', how: 'Tap when the bar over his man is half full', s: 'Through his legs and around him.' },
+  dome:   { n: 'Off the dome', how: 'Tap when the bar over his man is nearly full', s: 'Bounces it off his forehead and catches it.' },
+  euro:   { n: 'Euro step', how: 'Flick left or right as you get to the rim', s: 'One way, then the other, and lays it in around the big man.' }
+};
+const BAG = {
+  Blink: 'yoyo snatch wrap nutmeg dome', 'Two Step': 'yoyo snatch dspin nutmeg', Cyclone: 'dspin wrap snatch nutmeg', 'Zip Code': 'yoyo snatch wrap nutmeg',
+  Presto: 'yoyo wrap dome', Viper: 'snatch dspin euro', Redline: 'snatch dspin euro', Bolt: 'snatch dspin euro', Sky: 'snatch wrap euro', Sticky: 'yoyo wrap dome',
+  Stretch: 'yoyo snatch', Crown: 'dspin euro', Hoodie: 'snatch euro', Downpour: 'snatch', 'Long Arm': 'euro', 'Fast Break': 'euro', Fog: 'snatch wrap', 'Big Mouth': 'dome', Toaster: 'snatch'
+};
+for (const t of BP.TEAMS) for (const p of t.p) p.bag = (BAG[p.nick] || '').split(' ').filter(Boolean);
+
 BP.ORDER = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 if (typeof module !== 'undefined') module.exports = BP;
 })(typeof globalThis !== 'undefined' ? globalThis.BP : window.BP);

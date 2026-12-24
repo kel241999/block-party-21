@@ -128,10 +128,11 @@ S.reachUp = function (b) {
   for (const q of this.P) {
     const s = q.st; if (s.k !== 'jump' || q.y < .05 || s.had === b.sid) continue;
     const foe = q.t !== b.by.t; if (!foe && !b.hit || q === b.by && b.t < .45) continue;                                         // your own team waits for it to touch something
-    const blk = this.q(q, 'blk'), d = hyp(q.x - b.x, q.z - b.z), R = .42 + .28 * (foe ? blk : this.q(q, 'oop')) + .38 * Math.max(0, tall(q)) + Math.min(1.2, q.M.blkR * .5) + q.M.reach * .3;
-    if (d > R || b.y > reachOf(q) + .14 || b.y < q.y + 1.3) continue;
-    s.had = b.sid; const c = foe ? .40 + .48 * blk + .1 * this.q(q, 'diq') + .4 * tall(q) + (q.id === this.ctrl ? .15 : 0) + (q.M.fly || q.M.blkR > 1 ? .3 : 0) : .5 + .45 * this.q(q, 'oop') + .2 * tall(q);
-    if (!this.r.chance(clamp(c, .1, .96) * (foe ? this.bk(q) * (b.t < .34 ? .45 : 1) : 1))) continue;                                                 // the hand in his face already had its say
+    const blk = this.q(q, 'blk'), d = hyp(q.x - b.x, q.z - b.z), R = .42 + .28 * (foe ? blk : this.q(q, 'oop')) + .38 * Math.max(0, tall(q)) + Math.min(1.2, q.M.blkR * .5) + q.M.reach * .3 + (foe && q.id === this.ctrl ? .2 : 0), late = foe && b.t < .34, me = foe && q.id === this.ctrl;
+    if (late && s.tried) continue;                                                                                             // he had his chance at the release
+    if (d > R || b.y > reachOf(q) + (me && late ? .5 : .14) || b.y < q.y + 1.3) continue;
+    s.had = b.sid; const c = foe ? .40 + .48 * blk + .1 * this.q(q, 'diq') + .4 * tall(q) + (me ? .25 : 0) + (q.M.fly || q.M.blkR > 1 ? .3 : 0) : .5 + .45 * this.q(q, 'oop') + .2 * tall(q);
+    if (!this.r.chance(clamp(c, .1, .96) * (foe ? this.bk(q) * (late && !me ? .45 : 1) : 1))) continue;                                                 // the hand in his face already had its say
     if (!foe || b.hit || hyp(b.vx, b.vy, b.vz) < 6 && this.r.chance(.2 + .35 * this.q(q, 'str'))) return this.snatch(q, b);
     return this.blocked(q, b.by, b);
   }
@@ -152,7 +153,8 @@ S.swat = function (p, k = 1) {
     if (q.st.k !== 'jump' || q.y < .1) continue;
     const h = tall(q), R = 1 + .55 * blk + .7 * Math.max(0, h) + q.M.blkR; if (d > R) continue;
     const hi = reachOf(q) - reachOf(p);
-    if (this.r.chance(((.24 + .66 * blk + .08 * this.q(q, 'diq')) * (1 + .55 * h) * (1 - .4 * d / R) * clamp(.72 + hi * .8, .15, 1.35) + (q.id === this.ctrl ? .08 : 0) + (q.M.fly || q.M.blkR > 1 ? .3 : 0)) * k * this.bk(q) * (p.M.nb ? .16 : 1))) return q;
+    const me = q.id === this.ctrl, c = (.24 + .66 * blk + .08 * this.q(q, 'diq')) * (1 + .55 * h) * (1 - .4 * d / R) * clamp(.72 + hi * .8, .15, 1.35) + (q.M.fly || q.M.blkR > 1 ? .3 : 0);
+    if (this.r.chance((me ? Math.min(.97, c * 1.1 + .30) * (k < 1 ? .82 + .16 * Math.max(0, h) : 1) : c * k * this.bk(q)) * (p.M.nb ? .16 : 1))) return q; else if (me) q.st.tried = this.t;                 // your own man gets every benefit of the doubt
   }
   return null;
 };
