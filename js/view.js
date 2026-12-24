@@ -64,6 +64,7 @@ class View {
 
   /* ---------- what just happened ---------- */
   on(e) {
+    if (this.G && this.A.length) this.react(e);
     const p = e.p, c = p && p.c && BP.POWERS[p.c.pw] ? col(BP.POWERS[p.c.pw].col) : [1, 1, 1], P2 = q => [q.x, 1.2 + q.y, q.z];
     switch (e.k) {
       case 'power': this.wave(p.x, p.z, c, 3.6, .7); this.burst(p.x, 1.2, p.z, 36, c, { v: 6, up: 1 }); this.kick(.35); this.flash = { t: 0, c }; this.zoom = { p, t: 0, d: .55 }; if (e.id === 'timber') { this.wave(p.x, p.z, [.5, .9, .3], 6, .8); this.dust(p.x, p.z, 26, 2.4); for (let i = 0; i < 30; i++) this.puff({ x: p.x, y: .6, z: p.z, vx: (Math.random() - .5) * 9, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 9, g: 5, drag: 1.4, a: .09, b: .09, life: 1.4, c: [.10, .26, .06], al: 1, cell: 7, add: 0, vr: 6 }); this.kick(.8); } break;
@@ -105,6 +106,18 @@ class View {
       case 'over': for (let i = 0; i < 160; i++) this.puff({ x: (Math.random() - .5) * 22, y: 6 + Math.random() * 7, z: (Math.random() - .5) * 14, vx: (Math.random() - .5) * 2, vy: -.6, vz: (Math.random() - .5) * 2, g: .5, drag: .8, a: .07, b: .07, life: 6 + Math.random() * 3, c: col(['#ff4b3e', '#ffcf3f', '#35d6d0', '#fff4e6', '#c07bff'][i % 5]).map(v => v * 1.5), al: 1, cell: 15, add: 0, vr: 5 * (Math.random() - .5) }); this.hypeUp(1); break;
     }
   }
+  /* who feels like doing what about it */
+  react(e) {
+    const G = this.G, p = e.p, A = q => q && this.A[q.id], pick = (q, first = .55) => { const L = BP.styleOf(q.c).cele; return Math.random() < first ? L[0] : L[1 + Math.floor(Math.random() * (L.length - 1))]; }, do_ = (q, k, late, d) => { const a = A(q); if (a && a.own) a.act(k, d, late); };
+    if (e.k === 'score') {
+      const dunk = e.how === 'dunk' || e.how === 'oop' || e.how === 'put', big = dunk || e.val > 1 || e.green || p.fire > 0; if (big || Math.random() < .4) do_(p, pick(p), dunk ? .75 : .30); for (const q of G.S[p.t]) if (q !== p) { if (q === e.by) do_(q, Math.random() < .5 ? 'thanks' : pick(q, .3), .35, 1.3); else if (big && Math.random() < .6) do_(q, Math.random() < .5 ? 'clap' : pick(q, .3), .4 + Math.random() * .4, 1.5); }
+      const v = G.S[1 - p.t]; if (dunk || e.half) for (const q of v) if (q.id !== G.ctrl && Math.random() < .35) do_(q, ['slump', 'why', 'ohno'][Math.random() * 3 | 0], .5, 1.3);
+    } else if (e.k === 'block') { const L = BP.styleOf(p.c).cele, k = L.includes('wag') ? 'wag' : L.find(c => ['small', 'roar', 'flex', 'bye', 'hush', 'ring'].includes(c)) || pick(p); setTimeout(() => { if (this.G === G) do_(p, k, .1, 1.6); }, 520); }
+    else if (e.k === 'badpass') { if (p.id !== G.ctrl || Math.random() < .6) do_(p, 'ohno', .2, 1.1); }
+    else if (e.k === 'miss') { if (e.sure && Math.random() < .7) do_(p, ['slump', 'why', 'ohno'][Math.random() * 3 | 0], .15, 1); }
+    else if (e.k === 'ankle' || e.k === 'steal') { for (const q of G.S[p.t]) if (q !== p && Math.random() < .3) do_(q, 'score', .1, 1); }
+    else if (e.k === 'fire') do_(p, pick(p, .8), .05);
+  }
   hypeUp(k) { this.hype = Math.max(this.hype, k); }
   slowmo(d, r) { if (this.calm) return; this.sm = { t: 0, d, r }; }
 
@@ -119,8 +132,10 @@ class View {
       const tz = p.M.size || 1; a.size = this.first ? tz : lerp(a.size, on === 'tall' ? 1.2 : tz, 1 - Math.exp(-dt * 7)); a.long = p.M.long ? 16 : 1; a.rub = lerp(a.rub, p.M.long && !G.down(p) ? 1 : 0, 1 - Math.exp(-dt * 9)); a.leg = p.M.leg || a.leg > .01 ? lerp(a.leg, G.down(p) ? 0 : p.M.leg || 0, 1 - Math.exp(-dt * 13)) : 0; const near = H && def ? hyp(H.x - x, H.z - z) : 9;
       let reach = null; if (p.st.k === 'steal' && H && near < 1.4 + p.M.reach) reach = this.ballAt.slice(); else if (p.M.long && !holds && !G.down(p) && (b.k === 'loose' || b.k === 'shot' && (b.hit || b.by.t !== p.t && p.st.k === 'jump')) && Math.hypot(b.x - x, b.y - y - 1.6, b.z - z) < 6.2) reach = bs; else if (p.M.long && p.st.k === 'jump' && H && H.t !== p.t && (H.st.k === 'shoot' || H.st.k === 'fin') && near < 5.4) reach = this.ballAt.slice();
       const fin = p.st.k === 'fin' ? p.st.a : 0, hp = G.hoop(p.t);
+      const hold2 = holds && p.st.k === 'free' && ph === 'live' && p.run <= 1.05 && (p.c.pos === 'C' || p.c.pos === 'PF' || p.n.str > .74) && !p.M.leg, dr = hyp(p.x - hp, p.z), mate = !holds && G.poss === p.t, gu = hold2 || mate ? G.near(x, z, 1 - p.t) : null, shut = hold2 && dr < 5.4 && dr > 1 && gu.d < 1.75 && hyp(gu.p.x - hp, gu.p.z) < dr + .15;
+      let ft = 0; if (shut) { ft = wrap(Math.atan2(p.z, p.x - hp) - f); a.postT = .35; } else if ((a.postT = (a.postT || 0) - sdt) > 0 && hold2) ft = wrap(Math.atan2(p.z, p.x - hp) - f); a.turn = a.turn || 0; if (ft - a.turn > Math.PI) ft -= TAU; else if (ft - a.turn < -Math.PI) ft += TAU; a.turn += (ft - a.turn) * (1 - Math.exp(-Math.max(sdt, 1e-4) * (ft ? 7 : 13))); if (Math.abs(a.turn) > TAU) a.turn -= Math.sign(a.turn) * TAU; if (jump) a.turn = 0;   // backing him down
       const la = holds ? (ph === 'live' ? [hx, 2.6, 0] : null) : b.k === 'held' && H ? [H.x, 1.45, H.z] : bs;
-      a.update({ x, y, z, f, vx: p.vx, vz: p.vz, vy: p.vy, st: p.st, holds, hand: p.hand, def, near, live: ph === 'live' || ph === 'check' || ph === 'call' && p.st.k !== 'free', look: la, rim: p.st.k === 'fin' ? [hp + Math.cos(fin) * .232, 3.06, Math.sin(fin) * .232] : rimAt(p.t), hoop: [hp, 0], id: p.id, reach, tight: holds && G.near(x, z, 1 - p.t).d < 1.9, reb: b.k === 'loose' || b.k === 'shot', fly: on === 'fly' && p.st.k === 'jump' }, Math.max(sdt * p.ts, 1e-4));
+      a.update({ x, y, z, f: f + a.turn, post: ft !== 0 && hold2, target: b.k === 'pass' && b.to === p, air: (b.k === 'shot' || b.k === 'loose' && b.reb) && ph === 'live', rimD: b.k === 'shot' || b.k === 'loose' ? hyp(p.x - (b.x > 0 ? BP.K.HX : -BP.K.HX), p.z) : dr, homeD: hyp(p.x + hp, p.z), poss: mate && ph === 'live', open: gu ? gu.d > 2.1 : false, wide: gu ? gu.d > 3 : false, vx: p.vx, vz: p.vz, vy: p.vy, st: p.st, holds, hand: p.hand, def, near, live: ph === 'live' || ph === 'check' || ph === 'call' && p.st.k !== 'free', look: la, rim: p.st.k === 'fin' ? [hp + Math.cos(fin) * .232, 3.06, Math.sin(fin) * .232] : rimAt(p.t), hoop: [hp, 0], id: p.id, reach, tight: holds && G.near(x, z, 1 - p.t).d < 1.9, reb: b.k === 'loose' || b.k === 'shot', fly: on === 'fly' && p.st.k === 'jump' }, Math.max(sdt * p.ts, 1e-4));
       if (a.hit) { a.hit = 0; if (holds) this.sound && this.sound('bounce', { x, z, v: 1 }); }
       if (holds) held = a;
       /* skin deep */
