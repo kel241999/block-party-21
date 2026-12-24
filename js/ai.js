@@ -106,13 +106,15 @@ function handle(G, p, dt) {
   if (p.st.k === 'pass') return;
   if (A.th <= 0) {
     const iq = G.q(p, 'oiq'); A.th = .15 + .2 * (1 - iq) + r.r(0, .12) + (G.cpu(p) ? [.2, .09, .03, 0][G.lv.sho] : 0);
-    const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), fin = G.canFinish(p), val = valueAt(t, p.x, p.z);
+    const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), W = G.pickShot(p), fin = W.k === 'shot' ? null : W.k, val = valueAt(t, p.x, p.z);
     let best = -1, act = null; const opt = (v, k, q) => { v += r.r(0, .16 * (1.35 - iq)); if (v > best) { best = v; act = { k, q }; } };
     opt(1.06 - pat * 1.05 + (back ? .5 : 0), 'hold');
     if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = G.wins(t, val) ? nerve(G) * (1 - .3 * c) : odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
-    if (fin) opt((fin === 'dunk' ? 1.2 : .74) + (road > .5 ? .25 : 0) - (G.near(hx, 0, 1 - t).d < 1.4 && !p.M.nb ? .12 : 0) - (G.wins(t, 1) ? .25 : 0), 'finish');
+    if (!fin && W.ty && W.ty !== 'fade') opt(.68 + .50 * G.touch(p, W.ty, d) - .25 * c + pat * .2 - (G.wins(t, 1) ? .25 : 0), 'finish');                 // a floater or a hook
+    if (!back && d > 2.6 && d < 6.9 && c > .22 && n.sho > .5 && !G.wins(t, 1)) opt(odds(G, p, c * .45) * 1.62 * (.5 + .55 * n.sho) + pat * .22, 'fade');
+    if (fin) opt((fin === 'dunk' ? 1.2 : .86) + (road > .5 ? .25 : 0) - (G.near(hx, 0, 1 - t).d < 1.4 && !p.M.nb ? .12 : 0) - (G.wins(t, 1) ? .25 : 0), 'finish');
     if (id === 'bolt' && d < 12.8) opt(1.6, 'finish');
-    if (d > 1.6 && !(back && road < .8)) opt((.5 + .66 * road) * (.62 + .54 * (n.dnk + n.spd + n.str) / 3) + (front < .1 && dd < 3 ? .16 : 0) + (['big', 'red', 'twist', 'quake', 'fly', 'crown'].includes(id) ? .5 : 0) + (G.since < 4 ? .12 * road : 0), 'drive');
+    if (d > 1.6 && !(back && road < .8)) opt((.5 + .66 * road) * (.62 + .54 * (n.dnk + n.spd + n.str) / 3) + (front < .1 && dd < 3 ? .16 : 0) + (['big', 'red', 'twist', 'quake', 'fly', 'crown'].includes(id) ? .5 : 0) + (G.since < 4 ? .12 * road : 0) + .10, 'drive');
     if (dd < 1.95 && front > .15 && p.stam > .18 && !back) opt(.7 + .46 * n.drb - p.combo * .1 + (id === 'cross' || id === 'blink' ? .6 : 0), 'move');
     for (const q of G.S[t]) if (q !== p && G.isUp(q)) opt((G.cpu(p) ? [.5, .9, 1.3, 1.6][G.lv.sho] : 1.25) + .5 * n.pas, 'lob', q);                                   // he's already up there, throw it
     if (G.t > (G.lobAt[t] || 0) && r.chance(.35 + .5 * iq)) for (const q of G.S[t]) {
@@ -131,6 +133,7 @@ function handle(G, p, dt) {
     }
     if (A.hold > 1.1 && d < 11 && G.t > (A.scr || 0)) opt(.36 + .1 * pat + (id === 'stone' ? 1.2 : 0), 'screen');
     if (act.k === 'shoot') return G.startShot(p);
+    if (act.k === 'fade') { const q = r.chance(.35) ? r.chance(.5) ? .9 : -.9 : 0, m = q ? .45 : 1; return G.startShot(p, { ty: 'fade', dir: [-ux * m - uz * q, -uz * m + ux * q] }); }
     if (act.k === 'finish') return fin === 'lay' && G.euroOK(p) && r.chance(.65) ? G.finish(p, 'lay', { euro: r.chance(.5) ? 1 : -1 }) : G.shootKey(p);
     if (act.k === 'pass') { A.plan = null; return G.passTo(p, act.q); }
     if (act.k === 'lob') { A.plan = null; G.lobAt[t] = G.t + (id === 'portal' ? 2 : r.r(9, 20)); return G.lob(p, act.q); }
@@ -196,7 +199,7 @@ function defend(G, p, dt, assist) {
   const b = G.B, A = p.ai, H = b.p || b.to || null; let m = G.P[p.man];
   if (!H) return;
   const t = H.t, hx = G.hoop(t), iq = G.q(p, 'diq'), s = dirOf(t);
-  if (H.M.shield && 0) return;
+  if (p.M.long && m !== H && !assist && b.k === 'held') pokes(G, p, H, dt);                                       // from over there, too
   /* trade men when the ball gets away */
   if (m === H && !assist && G.t > (G.swapAt || 0) && hyp(p.x - H.x, p.z - H.z) > 2.9) {
     const o = G.S[p.t].find(q => q !== p && !G.down(q) && hyp(q.x - H.x, q.z - H.z) < 2 && G.hd(q, t) < G.hd(H) + .3);
@@ -230,7 +233,7 @@ function helper(G, H, t) {
 }
 function pokes(G, p, h, dt) {
   const d = hyp(h.x - p.x, h.z - p.z); if (!G.holds(h) || p.sc > 0 || d > 1.35 + p.M.reach || G.grace > 0) return;
-  const hard = G.cpu(p) ? [.35, .7, 1, 1.35][G.lv.def] : 1, k = p.M.reach ? 2.4 : 1;
+  const hard = G.cpu(p) ? [.35, .7, 1, 1.35][G.lv.def] : 1, k = p.M.reach ? G.cpu(p) ? 1.1 : 2.4 : 1;
   if (h.M.shield || G.has(h, 'big')) return;
   if (G.r.chance(dt * k * hard * (.1 + .62 * p.n.stl) * (h.st.k === 'move' ? 1.7 : 1) * (h.stam < .2 ? 1.4 : 1))) G.steal(p);
 }
@@ -244,6 +247,7 @@ function usePower(G, p, dt) {
   const off = G.poss === p.t, has = G.holds(p), d = G.hd(p), front = p.x * dirOf(p.t) > 0, H = G.B.p, foe = G.near(p.x, p.z, 1 - p.t);
   let ok = false;
   switch (id) {
+    case 'arms': ok = has && d < 9 || !off && H && G.B.k === 'held' && hyp(H.x - p.x, H.z - p.z) < 6; break;
     case 'fly': ok = has && d < 11 || !off && H && G.hd(H) < 9; break;
     case 'glass': ok = G.B.k === 'shot' || !off; break;
     case 'big': ok = has && d < 9 || off && d < 5 || !off && G.hd(p, 1 - p.t) < 5; break;

@@ -46,7 +46,7 @@ const tryOut = a => {
    or short, long, wide and in-and-out. Every one of them is a real bounce, tried in advance so it lands the way it should. */
 S.launch = function (p, o) {
   const hx = this.hoop(p.t), s = dirOf(p.t), r = this.r, G = K.G, y0 = p.y + p.ht * 1.27 * p.M.size + p.M.leg, d = hyp(hx - p.x, p.z), f = Math.atan2(-p.z, hx - p.x), ux = Math.cos(f), uz = Math.sin(f), k0 = Math.min(.25, d * .4), x0 = p.x + ux * k0, z0 = p.z + uz * k0;
-  const soft = .56 - .14 * this.q(p, 'sho'), base = Math.max(y0 + .5, o.lay ? 3.55 : 3.5 + .24 * d + (p.M.tall ? .6 : 0)), pm = () => r.chance(.5) ? 1 : -1;
+  const soft = .56 - .14 * this.q(p, 'sho'), base = Math.max(y0 + .5, o.lay ? 3.55 : 3.5 + .24 * d + (p.M.tall ? .6 : 0) + (o.arc || 0)), pm = () => r.chance(.5) ? 1 : -1;
   const to = (ax, az, up = 0) => { const ap = Math.max(base + up, y0 + .12, K.HY + .3), T = Math.sqrt(2 * (ap - y0) / G) + Math.sqrt(2 * (ap - K.HY) / G); return { x: x0, y: y0, z: z0, vx: (ax - x0) / T, vy: Math.sqrt(2 * G * (ap - y0)), vz: (az - z0) / T, T, soft, side: az < 0 ? -1 : 1 }; };
   const at = (l, w, up) => to(hx + ux * l - uz * w, uz * l + ux * w, up);                                                          // l metres long, w metres wide
   const how = {
@@ -72,6 +72,7 @@ S.launch = function (p, o) {
 /* ---------- the ball ---------- */
 S.ball = function (dt) {
   const b = this.B; b.t += dt;
+  if (this.ph === 'live' && (b.k === 'loose' || b.k === 'shot' && b.hit) && this.rubber(b)) return;
   if (b.k === 'held') { const p = b.p; b.x = p.x + Math.cos(p.f) * .3; b.z = p.z + Math.sin(p.f) * .3; b.y = p.y + 1; return; }
   if (b.k === 'pass') return this.passBall(b);
   if (b.k === 'lob') return this.lobBall(b);
@@ -132,7 +133,8 @@ S.reachUp = function (b) {
     if (late && s.tried) continue;                                                                                             // he had his chance at the release
     if (d > R || b.y > reachOf(q) + (me && late ? .5 : .14) || b.y < q.y + 1.3) continue;
     s.had = b.sid; const c = foe ? .40 + .48 * blk + .1 * this.q(q, 'diq') + .4 * tall(q) + (me ? .25 : 0) + (q.M.fly || q.M.blkR > 1 ? .3 : 0) : .5 + .45 * this.q(q, 'oop') + .2 * tall(q);
-    if (!this.r.chance(clamp(c, .1, .96) * (foe ? this.bk(q) * (late && !me ? .45 : 1) : 1))) continue;                                                 // the hand in his face already had its say
+    const Y = b.ty && BP.SHOTS[b.ty], slip = foe && !me && b.t < .5 ? Y ? Y.b * 1.3 : b.lay ? .5 : 1 : 1;
+    if (!this.r.chance(clamp(c, .1, .96) * slip * (foe ? this.bk(q) * (late && !me ? .45 : 1) : 1))) continue;                                                 // the hand in his face already had its say
     if (!foe || b.hit || hyp(b.vx, b.vy, b.vz) < 6 && this.r.chance(.2 + .35 * this.q(q, 'str'))) return this.snatch(q, b);
     return this.blocked(q, b.by, b);
   }
@@ -200,18 +202,6 @@ S.putPlan = function (p) {
     return { t: w, x, y, z, r, D: w + clamp(.13 + .11 * r, .15, .32) };
   }
   return null;
-};
-S.putback = function (p, L, o = {}) {
-  if (!o.gb && !o.dud && this.breaker(p, 1, 'put', { L })) return;
-  const hx = this.hoop(p.t), a = Math.atan2(L.z, L.x - hx), reach = p.ht * 1.33 * p.M.size + p.M.leg, y1 = Math.max(.22, K.HY + .16 - reach), yc = clamp(L.y - reach - .04, .06, 1.6), f = Math.atan2(-p.z, hx - p.x);
-  const s = this.set(p, 'fin', L.D + .62, { kind: 'put', D: L.D, tc: L.t, x0: p.x, z0: p.z, mx: L.x, my: L.y, mz: L.z, cx: L.x - Math.cos(f) * .28, cz: L.z - Math.sin(f) * .28, x1: hx + Math.cos(a) * .44, z1: Math.sin(a) * .44, y1, style: this.r.pick(['tomahawk', 'power']), d0: L.r, val: 1, tip: this.q(p, 'dnk') < .2 && !p.M.tall && !p.M.fly, gb: o.gb, dud: o.dud });
-  s.b = (y1 / L.D - yc / L.t) / (L.D - L.t); s.a = yc / L.t - s.b * L.t; p.vx = p.vz = 0; p.f = f; p.stam = Math.max(0, p.stam - .05); this.want = null; this.e('takeoff', { p, kind: 'put', d: L.r });
-};
-const land = S.tickFinish;
-S.tickFinish = function (p, dt) {
-  const s = p.st; if (s.kind !== 'put' || s.done || s.t >= s.D) return land.call(this, p, dt);
-  const u = ease(clamp(s.t / s.tc)), w = clamp((s.t - s.tc) / (s.D - s.tc)); p.x = lerp(lerp(s.x0, s.cx, u), s.x1, w); p.z = lerp(lerp(s.z0, s.cz, u), s.z1, w); p.y = Math.max(0, s.a * s.t + s.b * s.t * s.t);
-  if (s.t >= s.tc && !s.tried) { s.tried = 1; this.putCatch(p); } else if (s.tried && !s.con && w > .4 && this.holds(p)) { s.con = 1; if (!s.gb) this.rimFight(p); }
 };
 S.putCatch = function (p) {
   const s = p.st, b = this.B; if (b.k !== 'shot' && b.k !== 'loose' || hyp(b.x - s.mx, b.y - s.my, b.z - s.mz) > .75) { s.done = 1; s.land = s.t; p.vy = 0; return; }         // somebody beat him to it

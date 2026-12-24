@@ -1,7 +1,7 @@
 /* What each power does while it is running, how it starts and stops, and the refs who judge all of it. */
 (function (BP) {
 'use strict';
-const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, leg: 0, over: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0 };
+const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, leg: 0, over: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0, long: 0 };
 
 BP.mods = function (G) {
   const P = G.P;
@@ -12,7 +12,7 @@ BP.mods = function (G) {
     const M = p.M, us = G.S[p.t], them = G.S[1 - p.t];
     switch (p.on.id) {
       case 'fly': M.fly = 1; M.spd *= 1.12; M.jump = 1.5; M.blkR += 1.5; break;
-      case 'arms': M.reach = 2.9; M.blkR += 1.5; break;
+      case 'arms': M.long = 1; M.reach = G.cpu(p) ? 2.6 : 5.6; M.blkR += G.cpu(p) ? 2 : 3.6; break;
       case 'glass': M.jump = 1.3; M.spd *= 1.08; break;
       case 'red': M.spd *= 1.42; M.acc *= 1.7; M.free = 1; break;
       case 'stilts': M.leg = .92 * Math.min(1, p.on.t * 3, (p.on.d - p.on.t) * 3); M.spd *= 2.1; M.acc *= 2.3; M.over = 1; M.free = 1; break;
@@ -63,6 +63,18 @@ S.flop = function (q, p, x, z) {
   this.powerOff(q); this.knock(q, x, z, 4.4, 'fall', 3.4); this.e('flop', { p: q, q: p });
   if (this.holds(p)) this.drop(p, -x * 2, -z * 2); p.ch = 0; this.douse(p); p.stuck = 3; if (p.st.k !== 'fin') this.set(p, 'sad', 2.4); this.charge(q, 20);
 };
+/* Rubber Arms: a rebound or a loose ball anywhere near him is his, he doesn't have to go get it */
+S.rubber = function (b) {
+  for (const p of this.P) {
+    if (!p.M.long || this.down(p) || p.st.k === 'fin' || p.st.k === 'pow' || p.st.k === 'stone' || b.last === p && b.t < .7 || (b.k === 'loose' ? b.t < .2 : b.gb || b.made)) continue;
+    const at = [b.x, b.y, b.z]; if (hyp(b.x - p.x, b.z - p.z, b.y - p.y - p.ht * .8) > (this.cpu(p) ? 3.2 : 6)) continue;
+    if (b.k === 'shot') this.snatch(p, b); else { const reb = b.reb && b.last; if (reb) p.ss.reb++; this.gain(p, reb ? 'reb' : 'loose'); this.e('rebound', { p, reb, off: reb && b.last.t === p.t, up: 1 }); }
+    this.reel(p, at); return true;
+  }
+  return false;
+};
+/* the hand comes back with the ball in it */
+S.reel = function (p, at) { if (!this.holds(p)) return; if (p.st.k !== 'jump') this.set(p, 'catch', .32, { from: at }); this.e('yank', { p, at }); };
 const drain = S.tickMeters;
 S.tickMeters = function (p, dt) {
   drain.call(this, p, dt);

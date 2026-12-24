@@ -11,10 +11,10 @@ const RATE = BP.RATE = [
 /* Powers. dur = seconds it lasts. when = how the computer uses it: ball (with the ball), off, def, any */
 BP.POWERS = {
   fly:    { n: 'Take Flight', dur: 10, col: '#ff4b3e', when: 'any', s: 'Actually flies. Dunks from past the arc and swats shots from way across the floor.' },
-  arms:   { n: 'Rubber Arms', dur: 10, col: '#ffb02e', when: 'def', s: 'Arms stretch across the court. Pokes the ball loose and picks off passes from way out.' },
+  arms:   { n: 'Rubber Arms', dur: 12, col: '#ffb02e', when: 'any', s: 'Arms stretch all the way across the floor. Rips the ball from way off, pulls in every rebound, and dunks from outside without moving his feet.' },
   glass:  { n: 'Glass Magnet', dur: 12, col: '#35e07f', when: 'any', s: 'Every rebound and loose ball flies straight into his hands.' },
   red:    { n: 'Redline', dur: 8, col: '#ff2f2f', when: 'ball', s: 'Floors it. Never tires, and anyone who touches him spins out.' },
-  stilts: { n: 'Giant Steps', dur: 10, col: '#7fe6ff', when: 'any', s: 'His legs shoot up and he crosses the whole court in a few strides, stepping right over people.' },
+  stilts: { n: 'Giant Steps', dur: 10, gain: 1.5, col: '#7fe6ff', when: 'any', s: 'His legs shoot up and he crosses the whole court in a few strides, stepping right over people.' },
   portal: { n: 'Abracadabra', dur: 12, col: '#ffcf3f', when: 'ball', s: 'Passes teleport straight into a teammate\u2019s hands, lobs too. A gold shield means nobody can rip him.' },
   slow:   { n: 'Ice Veins', dur: 6, col: '#8fd6ff', when: 'ball', s: 'Everybody else slows to a crawl. A hand in his face means nothing.' },
   hook:   { n: 'Sky Hook', dur: 10, col: '#ffb84d', when: 'ball', s: 'Hooks from anywhere inside the arc, way up over everybody, with a huge green window.' },
@@ -54,7 +54,7 @@ BP.TEAMS = [
     P('Lonnie Pipes', 'Long Arm', 'SF', '6\'8"', 214, 14,   '76 86 95 82 84 84 87 85 80 72 86 58 97 88', 'arms', 'Can tie his shoes standing up. Guards two people at once.', { skin: '#54331f', hair: 'fade', hairC: '#14100d', beard: 'mous', arms: 1.12, shorts: 'mid', sock: 'mid', shoe: '#f5efe4', shoe2: '#c8142f', band: '#c8142f', face: 'cool' }),
     P('Dexter Dyer', 'Magnet', 'PF', '6\'7"', 221, 88,      '35 66 76 80 54 72 82 84 46 88 92 90 94 70', 'glass', 'New hair every week. Same twenty rebounds.', { skin: '#7a4c2e', hair: 'buzz', hairC: '#2fe06b', beard: 'goatee', shorts: 'long', sock: 'low', shoe: '#17120f', shoe2: '#2fe06b', tat: 1, wrist: 'both', wristC: '#2fe06b', face: 'mean' }),
     P('Rico Rosado', 'Redline', 'PG', '6\'3"', 196, 5,      '78 90 68 42 84 80 97 99 93 66 93 30 66 82', 'red', 'Zero to the rim in two seconds. Brakes sold separately.', { skin: '#8a5a38', hair: 'curly', hairC: '#1a1310', beard: 'chin', shorts: 'long', sock: 'mid', shoe: '#c8142f', shoe2: '#f5efe4', sleeve: 'L', sleeveC: '#17120f', face: 'cool' }),
-    P('Ezekiel Stiles', 'Two Tall', 'C', '8\'3"', 298, 0,  '28 84 34 99 48 94 46 46 28 84 34 86 94 60', 'stilts', 'Ducks under traffic lights. Never in a hurry, because he\u2019s already there.', { bulk: -.12, skin: '#3f2618', hair: 'flat', hairC: '#0f0b09', beard: 'chin', shorts: 'short', sock: 'high', shoe: '#f5efe4', shoe2: '#c8142f', knee: 'both', band: '#f5efe4', wrist: 'both', wristC: '#c8142f', face: 'cool' })
+    P('Ezekiel Stiles', 'Two Tall', 'C', '8\'3"', 298, 0,  '28 84 34 99 48 94 55 56 28 84 34 86 94 60', 'stilts', 'Ducks under traffic lights. Never in a hurry, because he\u2019s already there.', { bulk: -.12, skin: '#3f2618', hair: 'flat', hairC: '#0f0b09', beard: 'chin', shorts: 'short', sock: 'high', shoe: '#f5efe4', shoe2: '#c8142f', knee: 'both', band: '#f5efe4', wrist: 'both', wristC: '#c8142f', face: 'cool' })
   ] },
   { id: 'la', city: 'Sunset', name: 'Showmen', a: '#5d2ba6', b: '#f7b519', c: '#fff6e0', court: 'Boardwalk at sunset', trio: [0, 1, 2], p: [
     P('Preston Vance', 'Presto', 'PG', '6\'9"', 224, 11,    '76 74 70 56 99 78 84 82 93 80 70 60 74 99', 'portal', 'Smiles, looks left, and the ball is already on the right.', { skin: '#7d4f31', hair: 'mini', hairC: '#17110d', beard: 'mous', shorts: 'short', sock: 'high', shoe: '#fff6e0', shoe2: '#f7b519', face: 'smile' }),

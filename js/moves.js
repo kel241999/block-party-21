@@ -102,14 +102,5 @@ S.blinkTo = function (p, x, z, spd) {
   for (const q of this.S[1 - p.t]) if (hyp(q.x - x0, q.z - z0) < 2.6) q.stuck = Math.max(q.stuck, .5);
   this.style(p, 6);
 };
-/* the euro step: a long step one way, a longer one back, then up */
-const land = S.tickFinish;
-S.tickFinish = function (p, dt) {
-  const s = p.st; if (!s.euro || s.done || s.t >= s.D) return land.call(this, p, dt);
-  const u = s.t / s.D, dx = s.x1 - s.x0, dz = s.z1 - s.z0, l = hyp(dx, dz) || 1, o = s.euro * .95 * Math.sin(u * 6.283) * (1 - .35 * u), g = clamp((u - .46) / .54);
-  p.x = clamp(lerp(s.x0, s.x1, u) - dz / l * o, -K.L + .1, K.L - .1); p.z = clamp(lerp(s.z0, s.z1, u) + dx / l * o, -K.W + .1, K.W - .1); p.y = u < .46 ? 0 : Math.max(0, s.y1 * g + s.A * 5 * g * (1 - g));
-  if (!s.con && u > .74) { s.con = 1; if (!s.gb) this.rimFight(p); }
-  if (u > .87 && !s.done) this.layupGo(p);
-};
 if (typeof module !== 'undefined') module.exports = BP;
 })(typeof globalThis !== 'undefined' ? globalThis.BP : window.BP);
