@@ -95,7 +95,7 @@ S.inNet = function (p) { this.B = { k: 'net', p: null, by: p, t: 0, x: this.B.x,
 S.clang = function (b, got) { if (b.hard > .55 && b.t - (b.rang ?? -9) > .05) { b.rang = b.t; this.e(got & 1 ? 'iron' : 'glass', { v: b.hard, s: b.x > 0 ? 1 : -1, x: b.x, y: b.y, z: b.z, made: b.made }); } };
 S.passBall = function (b) {
   const s = clamp(b.t / b.T), q = b.to; b.x = lerp(b.x0, q.x, s); b.z = lerp(b.z0, q.z, s); b.y = lerp(b.y0, 1.35, s) + b.arc * 4 * s * (1 - s);
-  if (b.cut && s >= b.cut.u && !this.down(b.cut.o)) { this.e('picked', { p: b.cut.o }); return this.take(b.cut.o, b.by); }
+  if (b.cut && this.ph === 'live' && s >= b.cut.u && !this.down(b.cut.o)) { this.e('picked', { p: b.cut.o }); return this.take(b.cut.o, b.by); }
   if (s < 1) return;
   if (this.down(q) || q.st.k === 'stone') { this.B = { k: 'loose', p: null, x: q.x, y: 1.2, z: q.z, vx: (q.x - b.x0) * .4, vy: 2, vz: (q.z - b.z0) * .4, t: 0, last: b.by }; return; }
   q.from = b.by; q.fromT = this.t; this.gain(q, 'pass'); this.set(q, 'catch', .13); this.e('catch', { p: q });
