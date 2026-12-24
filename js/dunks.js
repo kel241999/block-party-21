@@ -193,5 +193,5 @@ A.shot = function (o, st) {
   if (st.rel) { const q = st.t - st.rel, f = clamp(q / .08) * (1 - ease(clamp((q - .26) / .2))); this.armTo(HR, ty === 'float' ? h(-.09, .80, .32, [-.8, -.6, .1], [0, -.5, .85], [0, .3, 1]) : h(.02, .82, .06, [-.6, .1, -.7], [.3, -.9, .1], [.95, .1, 0]), f); if (q > .3) this.comeDown(o, q - .3, 1); }
   if (st.lh) { this.mirror(); ball = flipB(ball); } return ball;
 };
-BP.POSES = S;
+BP.POSES = S; BP.curve = curve;
 })(window.BP);

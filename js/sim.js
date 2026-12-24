@@ -671,6 +671,7 @@ class Sim {
     if (this.score[t] >= this.to) return this.end(t);
     if (foul) { this.ref.blow(foul, () => this.startFT(p, 1, () => null), 'and1'); return; }
     this.takeOut(1 - t);
+    this.hug = null; if (how === 'dunk' || how === 'oop' || how === 'put' || val > 1 || green) { const m = this.S[t].filter(q => q !== p && !this.down(q) && hyp(q.x - p.x, q.z - p.z) < 7).sort((a, b) => hyp(a.x - p.x, a.z - p.z) - (a === pas ? 2 : 0) - hyp(b.x - p.x, b.z - p.z) + (b === pas ? 2 : 0))[0]; if (m) this.hug = { a: p, b: m, t: this.t + .95 }; }          // somebody comes over to slap hands
     if (p.st.k === 'free') this.set(p, 'cele', .9, { m: this.r.i(0, 5) });
     this.ref.show(p, how);
   }

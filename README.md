@@ -19,6 +19,7 @@ Good to know when you put it in an app:
 - 10 made-up teams and 50 players, each with his own height, weight, ratings, moves, celebrations and superpower
 - A shot meter (green goes in), a dribble stick, turbo, screens, lobs, alley-oops, putbacks, blocks with one or two hands
 - Shots from closer in than the arc are 1, the arc is 2, past half court is 3
+- Three badges per player, one of them tied to his superpower. They level up from Chalk to Chrome, Neon and Mythic
 - Four difficulty levels, a season, refs if you want them, and four outfits per player
 
 ## Where things are
@@ -33,6 +34,8 @@ Good to know when you put it in an app:
 | `js/gl.js`, `js/world.js`, `js/view.js` | drawing, the courts, the camera |
 | `js/body.js`, `js/wardrobe.js` | the players' bodies and clothes |
 | `js/anim.js`, `js/dunks.js`, `js/style.js` | animations: basics, dunks, each player's own style |
+| `js/motion.js`, `js/juice.js` | weight: springs, gripping feet, stops, falls, landings, bumps, hand slaps |
+| `js/badges.js`, `js/badgeui.js` | the 66 badges: what they do and when they go off, and how they look |
 | `js/audio.js`, `js/ui.js`, `js/main.js` | sound, menus and the scoreboard, and the loop that ties it together |
 
 The scripts are loaded in the order they stand in `index.html`, and that order matters.
@@ -43,6 +46,7 @@ The checks need Node, Playwright and Chrome (each file has the paths to both in 
 - `node test/bot.js 40` plays whole games without drawing and looks for things that should not happen
 - `node test/watch.js 10` plays games with drawing and compares the scoreboard with the score on every frame
 - `node test/play.js` taps through a game the way a person would
+- `node test/badges.js 40` lists who has which badges and how often each one goes off
 - `node test/level.js 30` measures how hard each difficulty level is
 
 ## Working on it

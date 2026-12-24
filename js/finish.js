@@ -150,7 +150,7 @@ S.tickFinish = function (p, dt) {
   /* a moment on the rim, then he lets go */
   if (s.land === undefined) s.land = s.t; const hang = s.slam ? s.hang : 0, free = s.t - s.land > hang;
   if (free) { if (!s.let) { s.let = 1; if (s.slam) { p.vx = -Math.cos(p.f) * .5; p.vz = -Math.sin(p.f) * .5; } } p.vy -= K.G * dt; p.y += p.vy * dt; if (p.y > 0) { p.x += p.vx * dt; p.z += p.vz * dt; } }
-  if (p.y <= 0 && (s.style !== 'stretch' || s.t - s.land > hang + .2)) { p.y = 0; p.vy = 0; this.set(p, 'free', 0); if (Math.abs(p.x) > K.HX - .2) p.x -= Math.sign(p.x) * .1; }
+  if (p.y <= 0 && (s.style !== 'stretch' || s.t - s.land > hang + .2)) { p.y = 0; p.vy = 0; this.set(p, 'free', 0); if (s.slam && this.ph === 'dead' && (s.pts > 4 || s.kind === 'oop' || s.kind === 'put')) p.stuck = Math.max(p.stuck, .5); if (Math.abs(p.x) > K.HX - .2) p.x -= Math.sign(p.x) * .1; }
   else if (p.y <= 0) { p.y = p.vy = 0; }
 };
 /* somebody meets him at the rim */
