@@ -15,7 +15,7 @@ const mat = BP.mat = {
   id() { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
   project(m, x, y, z) { const w = m[3] * x + m[7] * y + m[11] * z + m[15]; return [(m[0] * x + m[4] * y + m[8] * z + m[12]) / w * .5 + .5, .5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w * .5, w]; }
 };
-BP.rgb = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
+BP.rgb = h => { if (h[0] === 'r') return h.match(/[\d.]+/g).slice(0, 3).map(v => v / 255); const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
 /* a screen colour as light */
 BP.lin = (h, k = 1) => BP.rgb(h).map(v => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4) * k);
 

@@ -37,7 +37,7 @@ class View {
   drop(a) { const gl = this.R.gl; this.R.free(a.m); gl.deleteTexture(a.tex); gl.deleteTexture(a.nm); for (const k of ['crown', 'hood']) if (a[k]) this.R.free(a[k]); }
   /* one player, ready to draw */
   actor(c, team, o = {}) {
-    const L = Object.assign({}, c.look, c.pw === 'crown' ? { crown: 1 } : 0, c.pw === 'hood' ? { hood: 1 } : 0), b = BP.makeBody(L, BP.metres(c.ht), o.hi), t = BP.paintBody(c, L, team, { S: o.S || .5, away: o.away }), a = new BP.Actor(c, b);
+    const L = Object.assign({}, c.look.ref || !c.r ? c.look : BP.dress(c, o.fit || BP.fitOf(c, BP.ui && BP.ui.cfg.fits), team), c.pw === 'crown' ? { crown: 1 } : 0, c.pw === 'hood' ? { hood: 1 } : 0), b = BP.makeBody(L, BP.metres(c.ht), o.hi), t = BP.paintBody(c, L, team, { S: o.S || .5, away: o.away }), a = new BP.Actor(c, b);
     a.m = this.R.mesh(b.geo); a.tex = this.R.texture(t.tex, { an: 4 }); a.nm = this.R.texture(t.nm, { raw: 1 }); if (b.crown) a.crown = this.R.mesh(b.crown); if (b.hood) a.hood = this.R.mesh(b.hood); b.geo = null; return a;
   }
   /* build a match a piece at a time so the page stays awake */
