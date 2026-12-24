@@ -90,7 +90,7 @@ class View {
       case 'gbhit': this.wave(p.x, p.z, [1, .8, .25], 2 + e.n, .5); this.burst(p.x, 1.2 + p.y, p.z, 16 + e.n * 10, [1, .8, .25], { v: 3 + e.n }); break;
       case 'gbok': this.flash = { t: 0, c: [1, .85, .3] }; this.kick(.6); this.hypeUp(1); break;
       case 'gbfail': this.kick(.7); this.flash = { t: 0, c: [1, .15, .1] }; break;
-      case 'dunk': { const x = this.G.hoop(p.t), n = this.iron[p.t]; n.t = 0; n.deep = 1; n.k = .10 + clamp((p.kg - 80) / 80) * .10; this.net[p.t].t = 0; this.net[p.t].k = 1; this.burst(x, 3, 0, p.fire > 0 || p.on ? 46 : 22, p.fire > 0 ? [1, .4, .08] : p.on ? c : [1, .9, .7], { v: 6 }); this.kick((e.kind === 'oop' || e.kind === 'put' || p.on ? .7 : .42) * (.75 + p.kg / 340)); this.hypeUp(e.kind === 'oop' || e.kind === 'put' ? 1 : .8); if (!this.fast) this.slowmo(.55, .32); break; }
+      case 'dunk': { const x = this.G.hoop(p.t), n = this.iron[p.t]; n.t = 0; n.deep = 1; n.k = .10 + clamp((p.kg - 80) / 80) * .10; this.net[p.t].t = 0; this.net[p.t].k = 1; this.burst(x, 3, 0, p.fire > 0 || p.on ? 46 : 22, p.fire > 0 ? [1, .4, .08] : p.on ? c : [1, .9, .7], { v: 6 }); this.kick((e.kind === 'oop' || e.kind === 'put' || p.on ? .7 : .42) * (.75 + p.kg / 340)); this.hypeUp(e.kind === 'oop' || e.kind === 'put' ? 1 : .8); if (!this.fast) { this.slowmo(.62, .34); if (this.sm) this.sm.hit = e.pts > 4 || e.kind === 'oop' || e.kind === 'put' ? .085 : .06; } break; }
       case 'score': if (e.how !== 'dunk' && e.how !== 'oop' && e.how !== 'put') { this.net[p.t].t = 0; this.net[p.t].k = .7; if (e.green) this.burst(this.G.hoop(p.t), 3, 0, 20, [.2, 1, .45], { v: 3.4 }); } this.hypeUp(e.half ? 1 : e.val > 1 ? .7 : .45); if (e.half) this.kick(.3); break;
       case 'block': { const b = p.st.hit || this.G.B; this.burst(b.x, b.y, b.z, 26, [1, .95, .8], { v: 7 }); this.puff({ x: b.x, y: b.y, z: b.z, a: .3, b: 1.6, life: .3, c: [1, 1, 1], al: 2, cell: 5 }); this.kick(e.hard ? .55 : .3); this.hypeUp(.8); this.slowmo(.35, .4); break; }
       case 'steal': this.burst(p.x, 1, p.z, 8, [1, 1, 1], { v: 3 }); this.hypeUp(.4); break;
@@ -134,7 +134,7 @@ class View {
   /* ---------- one picture ---------- */
   frame(dt, al, o = {}) {
     const R = this.R, G = this.G, W = this.W; if (!G || !W) return; this.t += dt; const L = (a, b) => lerp(a, b, al), b = G.B, B = [], D = [], bub = [];
-    if (this.sm) { this.sm.t += dt; if (this.sm.t > this.sm.d) this.sm = null; } this.rate = this.sm ? lerp(this.sm.r, 1, ease(clamp((this.sm.t / this.sm.d - .6) / .4))) : 1; const gb = G.gb, sdt = dt * this.rate * (o.pause || gb ? 0 : 1); this.gw = clamp((this.gw || 0) + dt * (gb ? 2.4 : -3)); if (gb) { this.gp = gb.p; this.gt = (this.gt || 0) + dt; }
+    if (this.sm) { this.sm.t += dt; if (this.sm.t > this.sm.d) this.sm = null; } this.rate = this.sm ? this.sm.t < (this.sm.hit || 0) ? .03 : lerp(this.sm.r, 1, ease(clamp((this.sm.t / this.sm.d - .6) / .4))) : 1; const gb = G.gb, sdt = dt * this.rate * (o.pause || gb ? 0 : 1); this.gw = clamp((this.gw || 0) + dt * (gb ? 2.4 : -3)); if (gb) { this.gp = gb.p; this.gt = (this.gt || 0) + dt; }
     let held = null, slow = 0; const camF = this.cam; const ph = G.ph;
     const bs = b.lx !== undefined && hyp(b.x - b.lx, b.z - b.lz) < 1.5 ? [L(b.lx, b.x), L(b.ly, b.y), L(b.lz, b.z)] : [b.x, b.y, b.z], look = b.k === 'held' ? null : bs, hx = G.hoop(G.poss), rimAt = t => [G.hoop(t) - (t ? -1 : 1) * .24, 3.06, 0];
     for (const a of this.A) {
@@ -150,13 +150,13 @@ class View {
       if (holds) held = a;
       /* skin deep */
       const it = { m: a.m, tex: a.tex, nm: a.nm, bones: a.bones, sway: [a.sw[0], a.sw[1], 0, a.b.s], sweat: clamp(.18 + (1 - p.stam) * .6 + G.t / 420), extra: [] }; let rim = null;
-      if (p.fire > 0) { const k = .8 + .3 * Math.sin(this.t * 21 + p.id); rim = [1, .30, .04, .62 * k]; if (!o.pause) for (let i = 0; i < 2; i++) { const j = Math.random() < .5 ? a.hL : a.hR, q = Math.random() < .5 && j ? j : [x + (Math.random() - .5) * .5, y + .3 + Math.random() * 1.6, z + (Math.random() - .5) * .5]; this.puff({ x: q[0], y: q[1], z: q[2], vx: p.vx * .3, vy: 1.2 + Math.random() * 1.4, vz: p.vz * .3, a: .17, b: .02, life: .3 + Math.random() * .2, c: [1.1, .30 + Math.random() * .16, .04], al: .62, cell: 3, rot: (Math.random() - .5) * .7 }); } }
+      if (p.fire > 0) { const k = .8 + .3 * Math.sin(this.t * 21 + p.id); rim = [1, .30, .04, .62 * k]; const up = p.st.k === 'fin' && !p.st.done; if (up) rim[3] *= .5; if (!o.pause) for (let i = 0; i < (up ? 1 : 2); i++) { const j = Math.random() < .5 ? a.hL : a.hR, q = Math.random() < .5 && j ? j : [x + (Math.random() - .5) * .5, y + .3 + Math.random() * 1.6, z + (Math.random() - .5) * .5]; this.puff({ x: q[0], y: q[1], z: q[2], vx: p.vx * .3, vy: 1.2 + Math.random() * 1.4, vz: p.vz * .3, a: .17, b: .02, life: .3 + Math.random() * .2, c: [1.1, .30 + Math.random() * .16, .04], al: up ? .4 : .62, cell: 3, rot: (Math.random() - .5) * .7 }); } }
       if (on) { const c = col(BP.POWERS[on].col); rim = rim || [c[0], c[1], c[2], (on === 'big' ? .24 : .46) + .12 * Math.sin(this.t * 8)]; this.aura(a, p, on, c, x, y, z, it, bub, D, o.pause ? 0 : sdt); if (on === 'slow') slow = 1; }
       for (const q of G.S[p.t]) if (q !== p && q.on && ['brk', 'crown', 'rain'].includes(q.on.id)) { const c = col(BP.POWERS[q.on.id].col); rim = rim || [c[0], c[1], c[2], .55]; if (q.on.id === 'brk' && hyp(p.vx, p.vz) > 4 && !o.pause) this.speed(a, c); }
       if (p.st.k === 'stone') { a.gray = lerp(a.gray || 0, 1, 1 - Math.exp(-dt * 16)); rim = null; } else a.gray = lerp(a.gray || 0, 0, 1 - Math.exp(-dt * 8)); if (a.gray > .02) it.stone = a.gray;
       if (p.st.daze && !o.pause) for (let i = 0; i < 3; i++) { const u = this.t * 5 + i * 2.1; this.puff({ x: x + Math.cos(u) * .24, y: y + p.ht + .10 + Math.sin(u * 2) * .03, z: z + Math.sin(u) * .24, a: .07, b: .07, life: .001, c: [1, .85, .2], al: 1.8, cell: 5, rot: u }); }                    // seeing stars
       if (gb && gb.p === p || p.gold) rim = [1, .60, .08, .5 + .15 * Math.sin(this.t * 9)];
-      const wk = this.wake(a, p, x, y, z, o.pause ? 0 : sdt); if (wk > .02 && !rim) { const c = a.wc; rim = [c[0], c[1], c[2], .42 * wk]; }
+      const wk = this.wake(a, p, x, y, z, o.pause ? 0 : sdt); if (wk > .02 && !rim) { const c = a.wc; rim = [c[0], c[1], c[2], (p.st.k === 'fin' ? .24 : .42) * wk]; }
       if (rim) it.rim = rim; B.push(it);
     }
     /* the ref */
@@ -194,14 +194,14 @@ class View {
   /* His color comes off him in the air on a dunk, and on every dribble move while his power is on: a blur of where he just was, light off his hands and feet, and dust */
   wake(a, p, x, y, z, dt) {
     const s = p.st, hot = p.on || p.fire > 0, fin = s.k === 'fin' && s.style !== 'stretch' && !(s.t < s.walk) && (s.kind !== 'lay' || hot) && !(s.done && (!s.slam || s.t - s.land > .10)), calm = this.calm ? .5 : 1;
-    const k = (fin ? (hot ? 1 : .62) * (s.kind === 'lay' ? .75 : 1) : hot && s.k === 'move' ? 1 : hot && s.k === 'jump' && p.on ? .55 : 0) * calm; if (k > 0) a.wc = col(p.on || !(p.fire > 0) ? BP.POWERS[p.c.pw].col : '#ff6a14'); a.wk = k > 0 ? k : Math.max(0, (a.wk || 0) - dt * 7);
+    const go = fin && !s.done ? 1 - clamp((s.t / s.D - .70) / .22) : 0, k = (fin ? (hot ? .95 : .5) * (s.kind === 'lay' ? .75 : 1) * go : hot && s.k === 'move' ? 1 : hot && s.k === 'jump' && p.on ? .55 : 0) * calm; if (k > 0) a.wc = col(p.on || !(p.fire > 0) ? BP.POWERS[p.c.pw].col : '#ff6a14'); a.wk = k > 0 ? k : Math.max(0, (a.wk || 0) - dt * 7);
     const E = a.echo || (a.echo = []), old = a.old || (a.old = []), W = a.rib || (a.rib = [[], [], [], []]), c = a.wc, life = .40; if (!c || !(a.wk > 0) && !E.length && !W[0].length) return 0;
     for (const e of E) e.t += dt; while (E.length && E[0].t >= life) old.push(E.shift());
-    const l = E[E.length - 1]; if (a.wk > .05 && dt && (!l || hyp(x - l.x, y - l.y, z - l.z) > (this.R.fine ? .30 : .55))) { const e = old.pop() || { b: new Float32Array(216) }; e.b.set(a.bones); e.t = 0; e.x = x; e.y = y; e.z = z; e.k = a.wk; E.push(e); if (E.length > (this.R.fine ? 7 : 4)) old.push(E.shift()); }
-    for (const e of E) { const u = 1 - e.t / life; if (e.t > .02) this.R.echo(a.m, e.b, c, e.k * u * u * .80); }
+    const l = E[E.length - 1]; if (a.wk > .05 && dt && (!l || hyp(x - l.x, y - l.y, z - l.z) > (fin ? .52 : this.R.fine ? .30 : .55))) { const e = old.pop() || { b: new Float32Array(216) }; e.b.set(a.bones); e.t = 0; e.x = x; e.y = y; e.z = z; e.k = a.wk; E.push(e); if (E.length > (this.R.fine ? 7 : 4)) old.push(E.shift()); }
+    for (const e of E) { const u = 1 - e.t / life; if (e.t > .02) this.R.echo(a.m, e.b, c, e.k * u * u * (fin ? .46 : .70)); }
     [a.hL, a.hR, a.feet[0], a.feet[1]].forEach((q, i) => { const L = W[i]; for (const e of L) e[3] += dt; while (L.length && L[0][3] > .30) L.shift(); if (a.wk > .05 && dt && q) { const m = L[L.length - 1]; if (m && hyp(m[0] - q[0], m[1] - q[1], m[2] - q[2]) > 1.6) L.length = 0; L.push([q[0], q[1], q[2], 0, a.wk]); } if (L.length > 2) { const n = L.length, w = i < 2 ? .055 : .075; this.still.push({ raw: L.map((e, j) => { const u = (j + 1) / n * (1 - e[3] / .30); return [e[0], e[1], e[2], w * (.25 + .75 * u), u * e[4] * .85]; }), c, life: .001, t: 0 }); } });
     if (a.wk > .05 && dt) {
-      const r = () => Math.random() - .5, v = this.R.fine ? 2 : 1; for (let i = 0; i < v; i++) this.puff({ x: x + r() * .5, y: y + .2 + Math.random() * 1.5, z: z + r() * .5, vx: r() * .6, vy: r() * .5, vz: r() * .6, drag: 2, a: .10, b: .40, life: .34 + Math.random() * .25, c, al: .32 * a.wk, cell: 1, vr: 1.4 });
+      const r = () => Math.random() - .5, v = fin ? Math.random() < .4 ? 1 : 0 : this.R.fine ? 2 : 1; for (let i = 0; i < v; i++) this.puff({ x: x + r() * .5, y: y + .2 + Math.random() * 1.5, z: z + r() * .5, vx: r() * .6, vy: r() * .5, vz: r() * .6, drag: 2, a: .10, b: .40, life: .34 + Math.random() * .25, c, al: .32 * a.wk, cell: 1, vr: 1.4 });
       if (Math.random() < .7) this.puff({ x: x + r() * .6, y: y + Math.random() * 1.8, z: z + r() * .6, vy: .3, g: 1.2, drag: 1, a: .045, b: .012, life: .45 + Math.random() * .3, c, al: 2 * a.wk, cell: 0 });
       this.puff({ x, y: .025, z, a: .95, b: .95, life: .001, c, al: .30 * a.wk, cell: 0, mode: 1 });                          // it lights up the floor under him
     }

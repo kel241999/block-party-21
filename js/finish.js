@@ -18,6 +18,8 @@ const DK = BP.DUNKS = {
   windmill: { n: 'Windmill',         need: .76, air: .46, pts: 7, hang: .24, w: 3 },
   spin360:  { n: '360',              need: .84, air: .50, pts: 9, hang: .26, w: 2 },
   legs:     { n: 'Between the legs', need: .90, air: .52, pts: 11, hang: .28, w: 2 },
+  statue:   { n: 'The Statue',       need: .72, air: .46, pts: 6, hang: .26, w: 2 },
+  eagle:    { n: 'Spread eagle',     need: .74, air: .44, pts: 6, hang: .50, w: 2, two: 1 },
   lean:     { n: 'From way out',     need: .74, air: .56, pts: 8, hang: .30, w: 0 },
   soar:     { n: 'Take Flight',      need: 0,   air: 0,   pts: 0, hang: .30, w: 0 },
   stretch:  { n: 'Rubber Arms',      need: 0,   air: 0,   pts: 0, hang: .16, w: 0 }
@@ -93,7 +95,7 @@ S.touch = function (p, ty, d) {
 S.pickDunk = function (p, air, base, open, two) {
   const dk = this.q(p, 'dnk') + (p.fire > 0 ? .08 : 0), L = []; if (this.has(p, 'big')) return 'power';
   if (base) return dk > .55 ? 'reverse' : 'power';
-  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && k !== 'clutch') continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? .5 + 1.4 * dk : 1); L.push([k, w]); }
+  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && k !== 'clutch' && k !== 'eagle') continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? .5 + 1.4 * dk : 1) * (p.fav.includes(k) ? 4 : 1); L.push([k, w]); }
   let n = this.r.f() * L.reduce((a, b) => a + b[1], 0); for (const [k, w] of L) if ((n -= w) <= 0) return k; return 'power';
 };
 S.finish = function (p, kind, o = {}) {

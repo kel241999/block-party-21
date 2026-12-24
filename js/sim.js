@@ -37,7 +37,7 @@ class Sim {
     const ht = BP.metres(c.ht), n = {};
     KEYS.forEach((k, j) => n[k] = clamp((c.r[j] - 25) / 74));
     return { id: this.P.length, t, i, c, n, ht, kg: c.lb * .4536, rad: .3 + .13 * (c.look.bulk ?? .4), x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, hand: 1,
-      st: { k: 'free', t: 0, d: 0 }, stam: 1, ch: this.o.charge || 0, on: null, heat: 0, fire: 0, M: {}, ts: 1, wx: 0, wz: 0, run: 0, man: 0,
+      st: { k: 'free', t: 0, d: 0 }, fav: c.dunks || [], stam: 1, ch: this.o.charge || 0, on: null, heat: 0, fire: 0, M: {}, ts: 1, wx: 0, wz: 0, run: 0, man: 0,
       stuck: 0, sc: 0, combo: 0, comboT: 0, oop: null, from: null, fromT: -9, caught: -9, ai: { th: 0, hold: 0, task: null, plan: null, seen: 0 },
       ss: { pts: 0, fg: 0, fga: 0, ast: 0, reb: 0, stl: 0, blk: 0, oop: 0, grn: 0, ank: 0, dnk: 0 } };
   }
