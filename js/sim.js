@@ -14,6 +14,8 @@ const valueAt = BP.valueAt = (t, x, z) => {
   if (x * s <= 0) return 3;
   return hyp(x - s * K.HX, z) > K.ARC || Math.abs(z) > K.COR ? 2 : 1;
 };
+/* Seconds of green on each side of perfect, before anything else gets a say. The rating is everything: a 99 gets five times what a 30 does. CON: how much of it a hand in his face takes away */
+const GREEN = BP.GREEN = S => .0065 + .031 * Math.pow(Math.max(0, S), 1.5), CON = BP.CON = .74;
 
 class Sim {
   constructor(o) {
@@ -557,11 +559,11 @@ class Sim {
   /* half the width of the green window, in seconds */
   green(p) {
     const s = p.st, M = p.M, Y = s.ty && BP.SHOTS[s.ty];
-    const ez = p.t === this.user ? [1.6, 1.25, 1.04, .86][this.lv.win] : 1; if (s.ft) return (.03 + .03 * this.q(p, 'sho')) * ez;
-    let g = (.0145 + .0335 * this.touch(p, s.ty, s.d0)) * ez * (1 - .64 * this.contest(p) * M.con * (Y ? Y.c : 1)) * M.grn * (s.val > 1 ? M.arc : M.mid) * (Y ? Y.g : 1);
-    if (p.space > this.t) g *= 1.2; if (s.mv > 4) g *= .84;                                       // a clean snatchback buys him a better look
+    const ez = p.t === this.user ? [1.6, 1.25, 1.04, .86][this.lv.win] : 1; if (s.ft) return (.011 + .044 * Math.pow(this.q(p, 'sho'), 1.2)) * ez;
+    let g = GREEN(this.touch(p, s.ty, s.d0)) * ez * (1 - CON * this.contest(p) * M.con * (Y ? Y.c : 1)) * M.grn * (s.val > 1 ? M.arc : M.mid) * (Y ? Y.g : 1);
+    if (p.space > this.t) g *= 1.2; if (s.mv > 4) g *= .80;                                       // a clean snatchback buys him a better look
     if (p.stam < .25) g *= .82; if (p.fire > 0) g *= 1.6; if (s.hook) g *= 2.4;
-    return clamp(g, .008, .14);
+    return clamp(g, .0085, .14);
   }
   tickShot(p, dt) {
     const s = p.st, T = s.T, up = s.ft ? .1 : (.26 + .24 * this.q(p, 'ver')) * p.M.jump * (s.ty === 'hk' ? .7 : 1) + (p.M.fly ? .7 : 0);
@@ -579,7 +581,7 @@ class Sim {
     if (grn) made = true;
     else if (p.M.brick || s.dud) made = false;
     else if (p.fire > 0) made = true;
-    else made = this.r.chance(ae <= g + .04 ? .2 + .42 * S * (1 - .75 * c) + (s.ft ? .15 : 0) : .03 + .16 * S * (1 - c));
+    else made = this.r.chance(ae <= g + .04 ? .05 + .45 * S * (1 - .75 * c) + (s.ft ? .2 : 0) : .01 + .12 * S * (1 - c));
     if (!s.ft) { p.ss.fga++; if (grn) { p.ss.grn++; this.charge(p, 8); } }
     this.e('release', { p, grade, val: s.val, d: s.d0, c, ty: s.ty });
     let foul = null;

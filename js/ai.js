@@ -91,9 +91,9 @@ const erf = x => { const t = 1 / (1 + .3275911 * x), y = 1 - (((((1.061405429 * 
 /* chance a jumper goes in, for somebody pressing the button like the computer does */
 function odds(G, p, c, x = p.x, z = p.z) {
   const d = hyp(x - G.hoop(p.t), z), S = G.skill(p, d), M = p.M, val = valueAt(p.t, x, z);
-  const g = clamp((.0145 + .0335 * S) * (1 - .64 * c * M.con) * M.grn * (val > 1 ? M.arc : M.mid) * (p.fire > 0 ? 1.6 : 1), .008, .14), pg = erf(g / (.058 * Math.SQRT2));
+  const g = clamp(BP.GREEN(S) * (1 - BP.CON * c * M.con) * M.grn * (val > 1 ? M.arc : M.mid) * (p.fire > 0 ? 1.6 : 1), .0085, .14), pg = erf(g / (.058 * Math.SQRT2));
   if (p.fire > 0) return .97; if (M.brick) return pg;
-  return pg + (1 - pg) * (.12 + .28 * S * (1 - .75 * c));
+  return pg + (1 - pg) * (.03 + .29 * S * (1 - .75 * c));
 }
 AI.odds = odds;
 /* how good he likes his chances at a Gamebreaker */

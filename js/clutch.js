@@ -13,7 +13,7 @@ S.breaker = function (p, val, go, o) {
   const c = go === 'lob' || go === 'put' ? .15 : this.contest(p), T = mine ? [2.5, 2.25, 2, 1.8][lv.win] : 2.1, j = () => r.r(-.045, .045);
   const w = (mine ? [.12, .088, .066, .05][lv.win] : .075) * (.84 + .32 * sk) * (1 - .3 * c) * (p.fire > 0 ? 1.35 : 1);
   const g = this.gb = { p, val, go, o: o || {}, T, w, at: [(.27 + j()) * T, (.55 + j()) * T, (.83 + j()) * T], n: 0, hits: [], c: -.9, res: 0, end: 0, mine, foe: u >= 0 && !mine, swing: null, last: -9 };
-  if (!mine) { const each = Math.cbrt(clamp((u < 0 ? .7 : [.44, .58, .7, .82][lv.sho]) * (.84 + .3 * sk) * (1 - .4 * c), .15, .95)); g.auto = [0, 1, 2].map(() => r.chance(each)); }
+  if (!mine) { const each = Math.cbrt(clamp((u < 0 ? .6 : [.20, .32, .46, .62][lv.sho]) * (.84 + .3 * sk) * (1 - .4 * c), .15, .95)); g.auto = [0, 1, 2].map(() => r.chance(each)); g.slip = r.chance(.5) ? -1 : 1; }                // when he misses, it's early as often as late
   if (g.foe) g.sw = [.105, .08, .058, .044][lv.win];
   this.ph = 'gb'; this.pt = 0; this.want = null; this.e('gb', { p, val, go, foe: g.foe }); return true;
 };
@@ -21,7 +21,7 @@ S.gbStep = function (dt) {
   const g = this.gb; g.c += dt;
   if (g.res) { if (g.c > g.end) this.gbGo(); return; }
   const at = g.at[g.n];
-  if (g.auto) { if (g.auto[g.n]) { if (g.c >= at) this.gbHit(); } else if (g.c >= at + g.w) this.gbEnd(-1); } else if (g.c > at + g.w) this.gbEnd(-1);
+  if (g.auto) { if (g.auto[g.n]) { if (g.c >= at) this.gbHit(); } else if (g.c >= at + g.w * (g.slip < 0 ? -1.25 : 1)) this.gbEnd(-1); } else if (g.c > at + g.w) this.gbEnd(-1);
 };
 S.gbHit = function () { const g = this.gb; g.hits.push(g.c); g.last = g.c; g.n++; this.e('gbhit', { p: g.p, n: g.n }); if (g.n === 3) this.gbEnd(1); };
 /* any button counts */
