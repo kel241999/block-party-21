@@ -1,7 +1,7 @@
 /* What each power does while it is running, how it starts and stops, and the refs who judge all of it. */
 (function (BP) {
 'use strict';
-const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, dome: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0 };
+const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con: 1, nb: 0, shield: 0, reach: 0, blkR: 0, dnkR: 0, rate: 0, size: 1, mass: 1, fly: 0, free: 0, jump: 1, ghost: 0, brick: 0, leg: 0, over: 0, root: 0, arc: 1, mid: 1, tall: 0, blind: 0 };
 
 BP.mods = function (G) {
   const P = G.P;
@@ -15,7 +15,7 @@ BP.mods = function (G) {
       case 'arms': M.reach = 2.9; M.blkR += 1.5; break;
       case 'glass': M.jump = 1.3; M.spd *= 1.08; break;
       case 'red': M.spd *= 1.42; M.acc *= 1.7; M.free = 1; break;
-      case 'dome': M.dome = 1; M.blkR += .8; break;
+      case 'stilts': M.leg = .92 * Math.min(1, p.on.t * 3, (p.on.d - p.on.t) * 3); M.spd *= 2.1; M.acc *= 2.3; M.over = 1; M.free = 1; break;
       case 'portal': M.shield = 1; break;
       case 'slow': M.con = 0; M.grn *= 1.6; for (const q of P) if (q !== p) q.ts = Math.min(q.ts, .36); break;
       case 'hook': M.nb = 1; M.con = .1; break;

@@ -111,7 +111,7 @@ class View {
     const bs = b.lx !== undefined && hyp(b.x - b.lx, b.z - b.lz) < 1.5 ? [L(b.lx, b.x), L(b.ly, b.y), L(b.lz, b.z)] : [b.x, b.y, b.z], look = b.k === 'held' ? null : bs, hx = G.hoop(G.poss), rimAt = t => [G.hoop(t) - (t ? -1 : 1) * .24, 3.06, 0];
     for (const a of this.A) {
       const p = a.p, jump = p.lx === undefined || hyp(p.x - p.lx, p.z - p.lz) > 1.2, x = jump ? p.x : L(p.lx, p.x), z = jump ? p.z : L(p.lz, p.z), y = jump ? p.y : L(p.ly, p.y), f = jump ? p.f : p.lf + wrap(p.f - p.lf) * al, on = p.on && p.on.id, holds = G.holds(p), H = b.p, def = G.poss !== p.t && ph === 'live';
-      const tz = p.M.size || 1; a.size = this.first ? tz : lerp(a.size, on === 'tall' ? 1.2 : tz, 1 - Math.exp(-dt * 7)); a.long = on === 'arms' ? 2.7 : 1; const near = H && def ? hyp(H.x - x, H.z - z) : 9;
+      const tz = p.M.size || 1; a.size = this.first ? tz : lerp(a.size, on === 'tall' ? 1.2 : tz, 1 - Math.exp(-dt * 7)); a.long = on === 'arms' ? 2.7 : 1; a.leg = p.M.leg || a.leg > .01 ? lerp(a.leg, G.down(p) ? 0 : p.M.leg || 0, 1 - Math.exp(-dt * 13)) : 0; const near = H && def ? hyp(H.x - x, H.z - z) : 9;
       let reach = null; if (p.st.k === 'steal' && H && near < 1.4 + p.M.reach) reach = this.ballAt.slice();
       const la = holds ? (ph === 'live' ? [hx, 2.6, 0] : null) : b.k === 'held' && H ? [H.x, 1.45, H.z] : bs;
       a.update({ x, y, z, f, vx: p.vx, vz: p.vz, vy: p.vy, st: p.st, holds, hand: p.hand, def, near, live: ph === 'live' || ph === 'check' || ph === 'call' && p.st.k !== 'free', look: la, rim: rimAt(p.t), id: p.id, reach, tight: holds && G.near(x, z, 1 - p.t).d < 1.9, reb: b.k === 'loose' || b.k === 'shot', fly: on === 'fly' && p.st.k === 'jump' }, Math.max(sdt * p.ts, 1e-4));
@@ -123,7 +123,7 @@ class View {
       if (on) { const c = col(BP.POWERS[on].col); rim = rim || [c[0], c[1], c[2], (on === 'big' ? .24 : .46) + .12 * Math.sin(this.t * 8)]; this.aura(a, p, on, c, x, y, z, it, bub, D, o.pause ? 0 : sdt); if (on === 'slow') slow = 1; }
       for (const q of G.S[p.t]) if (q !== p && q.on && ['brk', 'crown', 'rain'].includes(q.on.id)) { const c = col(BP.POWERS[q.on.id].col); rim = rim || [c[0], c[1], c[2], .55]; if (q.on.id === 'brk' && hyp(p.vx, p.vz) > 4 && !o.pause) this.speed(a, c); }
       if (p.st.k === 'stone') { a.gray = lerp(a.gray || 0, 1, 1 - Math.exp(-dt * 16)); rim = null; } else a.gray = lerp(a.gray || 0, 0, 1 - Math.exp(-dt * 8)); if (a.gray > .02) it.stone = a.gray;
-      if (gb && gb.p === p || p.gold) rim = [1, .72, .16, .85 + .25 * Math.sin(this.t * 9)];
+      if (gb && gb.p === p || p.gold) rim = [1, .60, .08, .5 + .15 * Math.sin(this.t * 9)];
       if (rim) it.rim = rim; B.push(it);
     }
     /* the ref */
@@ -136,7 +136,7 @@ class View {
     for (let t = 0; t < 2; t++) { const n = this.net[t]; n.t += sdt; const e = Math.exp(-n.t * 3.4) * n.k, M = BP.mat.id(), s = Math.sin(n.t * 17); M[5] = 1 + e * .5 * Math.max(0, Math.cos(n.t * 9)) - e * .22 * Math.max(0, -Math.cos(n.t * 9)); M[4] = -e * .34 * s; M[6] = -e * .2 * Math.cos(n.t * 13); M[0] = M[10] = 1 - e * .1 + (n.t < .12 ? .08 : 0); M[12] = G.hoop(t); M[13] = 3.05 - this.iron[t].a * .381; D.push(Object.assign({ M }, W.net)); }
     if (W.train) { const T = (this.t + 16) % 38; if (T < 8.5) { const M = BP.mat.id(); M[12] = -120 + T * 25; for (const s of W.train) D.push(Object.assign({ M, cast: 0 }, s)); if (!this.rumble) { this.rumble = 1; this.sound && this.sound('train'); } } else this.rumble = 0; }
     this.marks(G, o); this.move(sdt, dt, b, at, o);
-    R.fx.cold = lerp(R.fx.cold, gb ? 1 : slow, 1 - Math.exp(-dt * 7)); R.fx.hit = this.flash ? Math.max(0, 1 - this.flash.t * 3) * (this.calm ? 0 : 1) : 0; if (this.flash) { this.flash.t += dt; if (this.flash.t > .4) this.flash = null; }
+    R.fx.cold = lerp(R.fx.cold, gb ? .45 : slow, 1 - Math.exp(-dt * 7)); R.fx.hit = this.flash ? Math.max(0, 1 - this.flash.t * 3) * (this.calm ? 0 : 1) : 0; if (this.flash) { this.flash.t += dt; if (this.flash.t > .4) this.flash = null; }
     this.hype = Math.max(0, this.hype - dt * .42); W.hype = lerp(W.hype || 0, this.hype, 1 - Math.exp(-dt * 5));
     /* shade under every foot */
     const F = R.feet || (R.feet = new Float32Array(48)); F.fill(0); let k = 0; for (const a of this.A.concat(this.refA || [])) { if (k > 11) break; const u = a.feet, y = Math.min(u[0][1], u[1][1]) - .08; F.set([(u[0][0] + u[1][0]) / 2, Math.max(0, y), (u[0][2] + u[1][2]) / 2, 1], k++ * 4); }
@@ -167,7 +167,7 @@ class View {
       case 'arms': orbit(1, .55, 1.3, .03, 4, .7); break;
       case 'glass': for (let i = 0; i < 3; i++) { const q = (t * .9 + i / 3) % 1; this.puff({ x, y: y + 1.9, z, a: 1.8 * (1 - q), b: 1.8 * (1 - q), life: .001, c, al: q * .9 * ends, cell: 4, mode: 1 }); } break;
       case 'red': if (v > 4) { this.speed(a, [1.4, .1, .05]); if (ch(24)) this.dust(x, z, 1, 1.2, [.6, .55, .52]); } break;
-      case 'dome': { const hx = G.hoop(1 - p.t); bub.push({ x: hx, y: 0, z: 0, r: 5.1, sq: [1, .84, 1], c: [c[0] * 1.4, c[1] * .7, c[2] * .7], k: .30 * ends }); break; }
+      case 'stilts': if (v > 3) for (const f of a.feet) if (f[1] < .2) this.puff({ x: f[0], y: .04, z: f[2], a: .1, b: .62, life: .32, c, al: .7, cell: 4, mode: 1 }); break;
       case 'portal': bub.push({ x, y: y + 1.05, z, r: .92, sq: [1, 1.28, 1], c, k: (.75 + (this.pop && this.pop.p === p ? 1.4 * Math.max(0, 1 - this.pop.t * 3) : 0)) * ends }); break;
       case 'slow': orbit(3, .6, 1, .045, 2.4); break;
       case 'hook': orbit(1, .5, 1.9, .05, 6); break;
@@ -221,7 +221,7 @@ class View {
     if (o.intro) { const u = ease(clamp(o.intro)); const a = lerp(-.9, 0, u) + goal, dd = lerp(6.2, this.D, u); eye = [this.F[0] - Math.cos(a) * dd, lerp(1.5, this.H, u), this.F[1] - Math.sin(a) * dd]; see = [this.F[0] + c * this.Lk * u, lerp(1.35, this.Yk, u), this.F[1] * u]; }
     if (G.ph === 'over') { this.ot = (this.ot || 0) + dt; const p = this.star || G.S[G.win][0], a = this.ot * .22 + .6; const e2 = [p.x + Math.cos(a) * 4.4, 1.75, p.z + Math.sin(a) * 4.4], w = ease(clamp(this.ot / 1.6)); eye = eye.map((v, i) => lerp(v, e2[i], w)); see = see.map((v, i) => lerp(v, [p.x, tall ? .55 : 1.1, p.z][i], w)); fv = lerp(fv, tall ? .92 : .66, w); } else this.ot = 0;
     if (this.zoom) { const z = this.zoom; z.t += dt; const w = Math.sin(clamp(z.t / z.d) * Math.PI) * (this.calm ? .1 : .30); see = see.map((v, i) => lerp(v, [z.p.x, 1.4, z.p.z][i], w * 1.2)); eye = eye.map((v, i) => lerp(v, [z.p.x, 2, z.p.z][i], w)); if (z.t > z.d) this.zoom = null; }
-    if (this.gw > 0 && this.gp) { const p = this.gp, w = ease(this.gw), a = goal + 2.5 + (this.gt || 0) * .22, d = tall ? 4.5 : 3.7; const e2 = [p.x + Math.cos(a) * d, 1.35 + p.y * .6, p.z + Math.sin(a) * d]; eye = eye.map((v, i) => lerp(v, e2[i], w)); see = see.map((v, i) => lerp(v, [p.x, 1.12 + p.y, p.z][i], w)); fv = lerp(fv, tall ? .80 : .56, w); }
+    if (this.gw > 0 && this.gp) { const p = this.gp, w = ease(this.gw), h = Math.sign(this.G.hoop(p.t)), a = goal + (p.z > 0 ? -1 : 1) * h * (lerp(.5, 1.75, clamp((p.x * h - 6) / 4)) + (this.gt || 0) * .2), d = tall ? 4.5 : 3.7; const e2 = [p.x + Math.cos(a) * d, 1.35 + p.y * .6, p.z + Math.sin(a) * d]; eye = eye.map((v, i) => lerp(v, e2[i], w)); see = see.map((v, i) => lerp(v, [p.x, 1.12 + p.y, p.z][i], w)); fv = lerp(fv, tall ? .80 : .56, w); }
     if (this.shake > .003) { const m = this.shake * .16, T = this.t * 47; eye[1] += Math.sin(T) * m; eye[2] += Math.cos(T * 1.3) * m; see[1] += Math.sin(T * 1.7) * m * .6; this.shake *= Math.exp(-dt * 6.5); }
     C.back = eye[0] < -12.2 ? -1 : eye[0] > 12.2 ? 1 : 0; C.eye = eye; C.at = see; C.fov = fv; C.dt = dt; C.dir = [c, q];
   }

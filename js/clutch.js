@@ -1,6 +1,6 @@
 /* The Gamebreaker. A basket that would win the game has to be earned first: the world stops, a needle sweeps round a dial,
    and you tap in three green spots. Hit all three and it's good, nobody can stop it. Miss one and it costs five points.
-   Same rule for both teams. When it's theirs, you get one swing at breaking it. */
+   Same rule for both teams. When it's theirs, you get one tap at breaking it. */
 (function (BP) {
 'use strict';
 const { clamp } = BP.U, K = BP.K, S = BP.Sim.prototype, COST = BP.COST = 5;

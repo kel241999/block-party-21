@@ -180,7 +180,7 @@ BP.makeBody = function (L, ht, hi) {
     const mid = (y, add) => { const i = Math.max(1, LEG.findIndex(q => q[0] <= y)), a = LEG[i - 1], b = LEG[i], v = (y - b[0]) / (a[0] - b[0]); return ring([y, lerp(b[1], a[1], v), lerp(b[2], a[2], v), v > .5 ? a[3] : b[3]], add); };
     const uvL = (a, k, r) => on(AT.leg, s > 0 ? a : (1.5 - a) % 1, (1.03 - r.y) / 1.0);
     if (!ref) {
-      const i = LEG.findIndex(r => r[0] <= sock); g.m = MAT.skin; g.tube(LEG.slice(0, i).map(r => ring(r)).concat([mid(sock)]), seg, uvL);
+      const i = LEG.findIndex(r => r[0] <= sock); g.m = MAT.skin; g.tube(LEG.slice(0, i).map(r => r[0] > hem + .05 ? Object.assign(ring(r, -r[1] * tl * .42), { k: 0 }) : ring(r)).concat([mid(sock)]), seg, uvL);       // thinner under the shorts so nothing pokes through
       g.m = MAT.cloth; g.tube([mid(sock, -.001), mid(sock - .004, .005), mid(sock - .03, .0045)].concat(LEG.slice(i).filter(r => r[0] < sock - .035).map(r => ring(r, .004))), seg, (a, k, r) => { const c = at('sock'); return [c[0], c[1] + (sock - r.y < .04 ? -.018 : .012)]; });
       if (L.knee === S || L.knee === 'both') { g.m = MAT.cloth; g.tube([[.665, .001], [.655, .006], [.6, .0105], [.555, .012], [.5, .0095], [.465, .006], [.455, .001]].map(([y, k]) => mid(y, k)), seg, sw('knee')); }
     }
