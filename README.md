@@ -1,0 +1,49 @@
+# Block Party 21
+
+A 3D streetball game for phones and computers. Markel's game, built by Claude. 3 on 3 or 5 on 5, first to 21, and you need a Gamebreaker to win it.
+
+## Run it
+There is nothing to build or install. It is plain HTML, CSS and JavaScript (WebGL2), and `index.html` is the way in.
+
+- **On a computer:** open `index.html` in a browser.
+- **On a website or in an app wrapper (WKWebView, Capacitor and so on):** serve the whole folder as it is and open `index.html`. All paths are relative, so it also works from a subfolder. `test/` is not needed to play.
+- **On an iPhone home screen:** open the site in Safari, Share, Add to Home Screen. It then runs full screen.
+
+Good to know when you put it in an app:
+- It is made for the phone held sideways. Upright works too.
+- The only thing it loads from outside is three Google Fonts (Anton, Barlow Condensed, Sedgwick Ave Display). Without a connection it falls back to the phone's own fonts and still plays.
+- Settings, the record and the season are kept in the browser's `localStorage` under the key `bp21`. There is no server and there are no accounts.
+- Sound starts with the first tap, which is what phones ask for.
+
+## What is in it
+- 10 made-up teams and 50 players, each with his own height, weight, ratings, moves, celebrations and superpower
+- A shot meter (green goes in), a dribble stick, turbo, screens, lobs, alley-oops, putbacks, blocks with one or two hands
+- Shots from closer in than the arc are 1, the arc is 2, past half court is 3
+- Four difficulty levels, a season, refs if you want them, and four outfits per player
+
+## Where things are
+| File | What it does |
+|---|---|
+| `js/util.js` | small helpers everything shares |
+| `js/roster.js` | teams, players, ratings |
+| `js/sim.js` | the rules and the ball: movement, passing, scoring, out of bounds |
+| `js/rim.js`, `js/finish.js`, `js/moves.js`, `js/clutch.js` | rim and backboard bounces, layups and dunks, dribble moves, the Gamebreaker |
+| `js/powers.js`, `js/powers2.js` | every player's superpower |
+| `js/ai.js` | how the computer plays, and the difficulty levels |
+| `js/gl.js`, `js/world.js`, `js/view.js` | drawing, the courts, the camera |
+| `js/body.js`, `js/wardrobe.js` | the players' bodies and clothes |
+| `js/anim.js`, `js/dunks.js`, `js/style.js` | animations: basics, dunks, each player's own style |
+| `js/audio.js`, `js/ui.js`, `js/main.js` | sound, menus and the scoreboard, and the loop that ties it together |
+
+The scripts are loaded in the order they stand in `index.html`, and that order matters.
+
+## Checks
+The checks need Node, Playwright and Chrome (each file has the paths to both in its first lines; change them for your machine). The most useful ones:
+
+- `node test/bot.js 40` plays whole games without drawing and looks for things that should not happen
+- `node test/watch.js 10` plays games with drawing and compares the scoreboard with the score on every frame
+- `node test/play.js` taps through a game the way a person would
+- `node test/level.js 30` measures how hard each difficulty level is
+
+## Working on it
+`main` is always the version that plays. Claude builds on `main`; pull before you start and push when you are done, so both sides stay the same.
