@@ -20,14 +20,14 @@ function frame(now) {
 }
 /* Keep it smooth. Look at the last 48 frames: if the usual one runs long, or too many hitch, draw fewer pixels. If there's room to spare for a while, go sharper again.
    One odd frame never counts, and nothing counts right after loading */
-const Q = [1, .88, .76, .66, .56], D = new Float32Array(48), drops = [0, 0, 0, 0, 0]; let q = 0, di = 0, hold = 0, calm = 0, warm = 90;
+const Q = [1, .88, .76, .66, .56], D = new Float32Array(48), drops = [0, 0, 0, 0, 0]; let q = clamp(cfg.q | 0, 0, 3), di = 0, hold = 0, calm = 0, warm = 90;
 const sharp = () => { if (cfg.gfx) q = cfg.gfx === 1 ? 0 : 3; R.res = Q[q]; R.fine = q < 2 ? 1 : 0; };
-main.sharp = () => { if (!cfg.gfx) { q = 0; drops.fill(0); } di = calm = hold = 0; warm = 40; if (R) sharp(); }; main.warm = () => { warm = 90; di = 0; };
+main.sharp = () => { if (!cfg.gfx) { q = cfg.q = 0; drops.fill(0); } di = calm = hold = 0; warm = 40; if (R) sharp(); }; main.warm = () => { warm = 90; di = 0; };
 function pace(dt) {
   const ms = dt * 1000; sharp(); if (cfg.gfx || ms > 120 || warm-- > 0) return; D[di++ % 48] = ms; if (di < 48 || di % 24 || hold-- > 0) return;
   const L = Array.from(D).sort((a, b) => a - b), mid = L[24], late = L[40];
-  if (mid > 19.5 || late > 30) { calm = 0; if (q < 4) { q++; drops[q]++; hold = 1; di = 0; } }
-  else if (mid < 17.8 && late < 21) { if (++calm > 14 && q > 0 && drops[q] < 3) { q--; calm = 0; hold = 1; di = 0; } } else calm = 0;
+  if (mid > 19.5 || late > 30) { calm = 0; if (q < 4) { q = Math.min(4, q + (mid > 26 ? 2 : 1)); drops[q]++; hold = 1; di = 0; cfg.q = q; UI.save(); } }
+  else if (mid < 17.8 && late < 21) { if (++calm > 14 && q > 0 && drops[q] < 3) { q--; calm = 0; hold = 1; di = 0; cfg.q = q; UI.save(); } } else calm = 0;                                  // remembered, so the next game starts where this one settled
 }
 /* step by hand, for taking pictures in tests */
 main.by = (n, draw = 1, x = {}) => { const G = V.G; main.in = 1; for (let i = 0; i < n; i++) { V.snap(); if (x.feed) UI.feed(G, V); G.step(); for (const e of G.drain()) hear(e, G); R.skip = i < n - draw; V.frame(DT, 1, { clean: x.clean }); if (main.mode === 'game') UI.frame(G, V, DT); } R.skip = false; };
