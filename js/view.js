@@ -133,7 +133,7 @@ class View {
     if (b.y > -5 || held) { const M = this.roll(at, old, dt, held), brick = b.brick && b.k === 'shot'; D.push(Object.assign({ M }, brick ? W.brick : W.ball)); }
     this.ballTrail(b, at, dt, o.pause);
     this.hoops(D, sdt);
-    for (let t = 0; t < 2; t++) { const n = this.net[t]; n.t += sdt; const e = Math.exp(-n.t * 3.4) * n.k, M = BP.mat.id(), s = Math.sin(n.t * 17); M[5] = 1 + e * .5 * Math.max(0, Math.cos(n.t * 9)) - e * .22 * Math.max(0, -Math.cos(n.t * 9)); M[4] = -e * .34 * s; M[6] = -e * .2 * Math.cos(n.t * 13); M[0] = M[10] = 1 - e * .1 + (n.t < .12 ? .08 : 0); M[12] = G.hoop(t); M[13] = 3.05 - this.iron[t].a * .381; D.push(Object.assign({ M }, W.net)); }
+    for (let t = 0; t < 2; t++) { if (this.cam.back === (t ? -1 : 1)) continue; const n = this.net[t]; n.t += sdt; const e = Math.exp(-n.t * 3.4) * n.k, M = BP.mat.id(), s = Math.sin(n.t * 17); M[5] = 1 + e * .5 * Math.max(0, Math.cos(n.t * 9)) - e * .22 * Math.max(0, -Math.cos(n.t * 9)); M[4] = -e * .34 * s; M[6] = -e * .2 * Math.cos(n.t * 13); M[0] = M[10] = 1 - e * .1 + (n.t < .12 ? .08 : 0); M[12] = G.hoop(t); M[13] = 3.05 - this.iron[t].a * .381; D.push(Object.assign({ M }, W.net)); }
     if (W.train) { const T = (this.t + 16) % 38; if (T < 8.5) { const M = BP.mat.id(); M[12] = -120 + T * 25; for (const s of W.train) D.push(Object.assign({ M, cast: 0 }, s)); if (!this.rumble) { this.rumble = 1; this.sound && this.sound('train'); } } else this.rumble = 0; }
     this.marks(G, o); this.move(sdt, dt, b, at, o);
     R.fx.cold = lerp(R.fx.cold, gb ? .45 : slow, 1 - Math.exp(-dt * 7)); R.fx.hit = this.flash ? Math.max(0, 1 - this.flash.t * 3) * (this.calm ? 0 : 1) : 0; if (this.flash) { this.flash.t += dt; if (this.flash.t > .4) this.flash = null; }
@@ -145,7 +145,8 @@ class View {
   /* the rims: they give when something hits them, then spring back */
   hoops(D, dt) {
     for (const t of [0, 1]) {
-      const n = this.iron[t], s = t ? -1 : 1; n.t += dt; const a = n.a = n.k * Math.exp(-n.t * (n.deep ? 4.2 : 7)) * Math.cos(n.t * (n.deep ? 21 : 46)), c = Math.cos(a), q = Math.sin(a);
+      const n = this.iron[t], s = t ? -1 : 1; n.t += dt; if (this.cam.back === s) { n.a = 0; continue; }                          // that whole end is behind the camera
+      const a = n.a = n.k * Math.exp(-n.t * (n.deep ? 4.2 : 7)) * Math.cos(n.t * (n.deep ? 21 : 46)), c = Math.cos(a), q = Math.sin(a);
       D.push(Object.assign({ M: new Float32Array([c * s, q, 0, 0, -q * s, c, 0, 0, 0, 0, s, 0, s * (BP.K.HX + .381 - .381 * c), 3.05 - .381 * q, 0, 1]) }, this.W.ring));
     }
   }
@@ -211,9 +212,10 @@ class View {
   move(sdt, dt, b, at, o) {
     const G = this.G, tall = this.R.asp < .85, wide = this.R.asp > 1.25, k = (r, d = dt) => 1 - Math.exp(-r * d), C = this.cam;
     const t = G.ph === 'ft' && G.ft ? G.ft.p.t : G.poss, goal = t ? Math.PI : 0; if (this.first) { this.ang = goal; this.F = [at[0], at[2]]; }
-    let d = goal - this.ang; if (Math.abs(d) > .002) this.ang += clamp(d * k(6.4), -5 * dt, 5 * dt); else this.ang = goal;
+    let d = goal - this.ang; if (Math.abs(d) > .002) this.ang += clamp(d * k(6.4), -5.6 * dt, 5.6 * dt); else this.ang = goal;
     const s = Math.cos(goal), hoop = G.hoop(t), rush = clamp(1 - (Math.abs(hoop - at[0]) - 2) / 5); let fx = at[0], fz = at[2] * .72; if (b.k === 'shot' || b.k === 'net' || b.k === 'lob') { fx = lerp(at[0], hoop, .45); fz *= .6; } if (G.ph === 'dead') fx = lerp(at[0], hoop, .5);
-    fx = clamp(fx, -12.4, 12.4); fz = clamp(fz, -5, 5); this.F[0] += (fx - this.F[0]) * k(4.6); this.F[1] += (fz - this.F[1]) * k(4.2);
+    const out = G.ph === 'dead' && G.why === 'score' ? G.io.got : G.B.k === 'pass' && G.B.free, far = out ? 14.6 : 12.4;                 // room to see the man throwing it in
+    fx = clamp(out ? at[0] : fx, -far, far); fz = clamp(fz, -5, 5); this.F[0] += (fx - this.F[0]) * k(4.6); this.F[1] += (fz - this.F[1]) * k(4.2);
     const five = G.mode === 5 ? 1.6 : 0; let D = (tall ? 10.4 : wide ? 11.6 : 11) + five - rush * (tall ? 1.9 : 2.2), H = (tall ? 5.3 : wide ? 4.9 : 5.2) + five * .35 - rush * 1.05, look = (tall ? 2.0 : 3.0) + rush * .4, Y = (tall ? 1.05 : 1.35) + rush * .75, fov = tall ? 1.0 : wide ? .62 : .80; if (tall && this.R.asp < .52) fov = 1.06;
     if (G.ph === 'ft') { D = tall ? 8.4 : 8; H = 3.3; look = 3.4; Y = 2.0; }
     this.D = lerp(this.D || D, D, k(2.6)); this.H = lerp(this.H || H, H, k(2.6)); this.Lk = lerp(this.Lk ?? look, look, k(2.6)); this.Yk = lerp(this.Yk ?? Y, Y, k(2.6)); this.Fv = lerp(this.Fv || fov, fov, k(5));

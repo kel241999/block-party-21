@@ -28,10 +28,13 @@ function hands(G, p) {
   p.ai.up = null; const s = u.p.st;
   if ((s.k === 'shoot' && G.t - u.at < .3 || s.k === 'fin' && !s.done) && hyp(u.p.x - p.x, u.p.z - p.z) < 3.4 + p.M.blkR) G.jump(p);
 }
-/* the whistle's gone, so to speak: head for where the next one starts */
+/* between plays: one man takes it out, one gets open for him, and everybody else runs */
 function dead(G, p) {
-  if (G.inb === p.t) { const s = G.spot(p.t, 9 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, .62, .6); }
-  else { const m = G.P[p.man], hx = G.hoop(1 - p.t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), .7, .5); }
+  const t = G.inb, io = G.why === 'score' ? G.io : null;
+  if (io && p === io.n) return void go(p, io.got ? io.x : G.B.x, io.got ? io.z : G.B.z, 1.12, .08);
+  if (io && p === io.g) return void go(p, G.hoop(1 - t) + dirOf(t) * 2.2, io.z * 1.7, 1, .3);
+  if (p.t === t) { const s = G.spot(t, 9 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, io ? .95 : .62, .6); }
+  else { const m = G.P[p.man], hx = G.hoop(1 - p.t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), io ? .95 : .7, .5); }
 }
 /* where a loose ball comes down */
 function drop(b) {

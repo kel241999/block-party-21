@@ -100,9 +100,26 @@ class Sim {
     if (!this.gave && this.pt > .28) { this.gave = 1; const a = Math.atan2(h.z - D.z, h.x - D.x); D.f = a; this.set(D, 'pass', .26, { a, m: 'chest' }); this.B = { k: 'pass', p: null, by: D, to: h, t: 0, T: .22, x: D.x, y: 1.3, z: D.z, x0: D.x, y0: 1.35, z0: D.z, vx: 0, vy: 0, vz: 0, arc: .05 }; this.e('pass', { p: D, q: h, m: 'chest', check: 1 }); }
     if (this.holds(h) && this.pt > .66) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
   }
-  /* a basket, a steal or a ball over the line: play stops, and team t gets it checked up top */
+  /* after a basket: whoever's closest grabs it out of the net, steps behind the baseline and throws it in, like the pros */
+  takeOut(t) {
+    const hx = this.hoop(1 - t), up = this.S[t].filter(p => !this.down(p)), g = up.includes(this.handler(t)) ? this.handler(t) : up[0] || this.S[t][0];
+    const n = this.S[t].filter(p => p !== g).sort((a, b) => hyp(a.x - hx, a.z) + (this.down(a) ? 9 : 0) - hyp(b.x - hx, b.z) - (this.down(b) ? 9 : 0))[0];
+    this.ph = 'dead'; this.pt = 0; this.why = 'score'; this.inb = t; this.want = null; this.io = { n, g, got: 0, at: 0, x: Math.sign(hx) * (K.L + .42), z: n.z < 0 ? -1.5 : 1.5 };
+    this.setSpots(t, g); if (this.user === t) this.setCtrl(g);
+  }
+  inbounding() {
+    const io = this.io, { n, g } = io, b = this.B, t = this.inb; if (this.pt > .32) this.poss = t;                            // everybody turns to go the other way
+    if (!io.got) {
+      if (this.pt < .3 || (hyp(n.x - b.x, n.z - b.z) > .95 || b.y > 1.9 || this.down(n)) && this.pt < 1.1) return;
+      io.got = 1; if (n.st.k !== 'free') { n.y = 0; this.set(n, 'free', 0); } this.B = { k: 'held', p: n, x: n.x, y: 1, z: n.z, vx: 0, vy: 0, vz: 0, t: 0 }; return;
+    }
+    if (!io.at) { const d = hyp(n.x - io.x, n.z - io.z); if (d > .28 && this.pt < 1.9) return; if (d > .28) { n.x = io.x; n.z = io.z; } io.at = this.pt; n.vx = n.vz = 0; }
+    n.f = Math.atan2(g.z - n.z, g.x - n.x); if (this.pt < io.at + .14) return;
+    this.ph = 'live'; this.pt = 0; this.grace = .8; this.since = 0; if (this.down(g)) this.set(g, 'free', 0);
+    this.e('inbound', { p: n, q: g, t }); this.passTo(n, g, true); this.e('turn', { t }); this.pickCtrl(true);
+  }
+  /* over the line: play stops, everybody resets, and team t gets it checked up top */
   stop(t, why, wait) { if (this.ph !== 'live') return; this.ph = 'dead'; this.pt = 0; this.inb = t; this.why = why; this.deadT = wait; this.swept = 0; this.want = null; }
-  /* over the line */
   isOut(x, z, m = .07) { return Math.abs(x) > K.L + m || Math.abs(z) > K.W + m; }
   out(t, p) { if (this.ph !== 'live') return; this.e('out', { t, p }); if (this.B.k !== 'held') this.B.k = 'fall'; this.stop(t, 'out', 1); }
   put(p, x, z) { p.x = x; p.z = z; p.y = 0; p.vx = p.vz = p.vy = 0; p.wx = p.wz = p.run = 0; p.oop = null; p.stuck = 0; this.set(p, 'free', 0); }
@@ -177,6 +194,7 @@ class Sim {
     BP.mods(this);
     for (const p of this.P) this.tickMeters(p, dt);
     if (this.ph === 'check') this.checking();
+    else if (this.ph === 'dead' && this.why === 'score') this.inbounding();
     else if (this.ph === 'dead') { if (!this.swept && this.pt > this.deadT - .27) { this.swept = 1; this.e('sweep', { t: this.inb, why: this.why }); } if (this.pt > this.deadT) this.checkBall(this.inb); }
     else if (this.ph === 'call' && this.pt > this.callT) { const f = this.after; this.after = null; f(); }
     else if (this.ph === 'ft') this.freeThrow(dt);
@@ -345,7 +363,7 @@ class Sim {
     if (turn) {
       this.poss = p.t; this.since = 0; this.setSpots(p.t, p); this.e('turn', { t: p.t });
       for (const q of this.P) { q.ai.task = null; if (q.st.k === 'scr') this.set(q, 'free', 0); }
-      this.pickCtrl(true); if (how !== 'reb') this.stop(p.t, 'steal', .85);                                                    // a turnover gets checked up. A rebound is live
+      this.pickCtrl(true);
     } else this.pickCtrl(this.user !== p.t && this.user >= 0 && hyp(this.me().x - p.x, this.me().z - p.z) > 3.2);
     if (this.ph === 'live' && p.y < .05 && this.isOut(p.x, p.z, .2)) this.out(1 - p.t, p);                                                       // his feet were over the line
   }
@@ -732,7 +750,7 @@ class Sim {
     this.e('score', { p, val, how, green, by: pas, half });
     if (this.score[t] >= this.to) return this.end(t);
     if (foul) { this.ref.blow(foul, () => this.startFT(p, 1, () => null), 'and1'); return; }
-    this.stop(1 - t, 'score', .95);
+    this.takeOut(1 - t);
     if (p.st.k === 'free') this.set(p, 'cele', .9, { m: this.r.i(0, 5) });
     this.ref.show(p, how);
   }
@@ -770,7 +788,7 @@ class Sim {
     const f = this.ft, to = f.then(); this.ft = null;
     if (this.score[f.p.t] >= this.to) return this.end(f.p.t);
     if (typeof to === 'number') { this.ph = 'call'; this.pt = 0; this.callT = .7; this.after = () => this.checkBall(to); return; }   // technical: play goes on where it was
-    if (ok) { this.ph = 'live'; return this.stop(1 - f.p.t, 'score', .95); }
+    if (ok) return this.takeOut(1 - f.p.t);
     this.ph = 'live'; this.pt = 0; this.grace = 0; this.poss = f.p.t;
   }
 }
