@@ -1,0 +1,13 @@
+/* Does the rim agree with the shot meter? Thousands of shots from all over: every make must drop and every miss must not. node test/rim.js [shots] */
+const BP = require('./load'), N = +process.argv[2] || 3000, T = BP.TEAMS, K = BP.K, r = new BP.U.Rng('rim'); let bad = 0, t0 = Date.now(), ms = 0; const c = {}, add = (k, v = 1) => c[k] = (c[k] || 0) + v;
+const G = new BP.Sim({ mode: 3, line: [T[0].trio.map(i => T[0].p[i]), T[1].trio.map(i => T[1].p[i])], user: -1, seed: 'rim', ref: null });
+BP.mods(G); const say = (...a) => { if (bad < 12) console.log(...a); };
+for (let i = 0; i < N; i++) {
+  const p = r.pick(G.P), s = p.t ? -1 : 1, lay = i % 5 === 0, d = lay ? r.r(.7, 2.4) : i % 9 === 0 ? r.r(11, 24) : r.r(1.6, 9.5), a = r.r(-1.35, 1.35); p.x = s * (K.HX - Math.cos(a) * d); p.z = Math.max(-7.6, Math.min(7.6, Math.sin(a) * d)); p.y = lay ? r.r(.3, .8) : r.r(0, .5);
+  const made = r.chance(.5), grade = lay ? 'lay' : made ? r.pick(['green', 'early', 'late']) : r.pick(['early', 'late', 'vearly', 'vlate']); const q0 = process.hrtime.bigint(); G.launch(p, { made, grade, val: 1, lay: lay ? 1 : 0, brick: !made && i % 40 === 1 }); ms += Number(process.hrtime.bigint() - q0) / 1e6;
+  const b = G.B; let j = 0, res = null, first = -1; for (; j < 400 && !res; j++) { b.t += K.DT; const g = BP.fly(b, K.DT); if (g & 3 && first < 0) first = b.t; if (g & 4) res = 'in'; else if (b.hit ? b.y < 2.72 && b.vy < 0 || Math.hypot(Math.abs(b.x) - K.HX, b.z) > 1.3 : b.t > b.T && b.y < 2.72) res = 'out'; }
+  if (!res) { bad++; say('STUCK', grade, d.toFixed(1), [b.x, b.y, b.z].map(v => v.toFixed(2))); } else if ((res === 'in') !== made) { bad++; say('WRONG', grade, made, d.toFixed(1), res); }
+  if (![b.x, b.y, b.z].every(Number.isFinite)) { bad++; say('NUMBER'); }
+  const k = made ? 'in ' : 'out '; add(k); if (!b.hit) add(k + 'clean'); else { add(k + 'touched'); add(k + 'time', b.t - first); if (b.t - first > .45) add(k + 'long'); } if (res === 'out') { add('off', Math.hypot(b.x - s * K.HX, b.z)); add('offv', Math.hypot(b.vx, b.vz)); }
+}
+console.log(`${N} shots, ${bad} wrong, ${(ms / N).toFixed(3)} ms each to plan`); console.log(`makes: ${(c['in clean'] / c['in '] * 100).toFixed(0)}% clean, ${((c['in long'] || 0) / c['in '] * 100).toFixed(0)}% dance on the rim, ${(c['in time'] / c['in touched']).toFixed(2)} s up there on average`); console.log(`misses: ${((c['out clean'] || 0) / c['out '] * 100).toFixed(0)}% touch nothing, ${((c['out long'] || 0) / c['out '] * 100).toFixed(0)}% dance on the rim, ${(c['out time'] / c['out touched']).toFixed(2)} s up there, leave at ${(c.offv / c['out ']).toFixed(1)} m/s`);

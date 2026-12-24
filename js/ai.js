@@ -19,7 +19,7 @@ AI.think = function (G, p, dt, assist) {
   if (p.oop) { const o = p.oop, hx = G.hoop(p.t); go(p, hx + Math.cos(o.a) * o.r0 * .92, Math.sin(o.a) * o.r0 * .92, 1.08, .12); return; }
   if (!assist) usePower(G, p, dt);
   if (b.k === 'loose') return loose(G, p, assist);
-  if (b.k === 'shot') return crash(G, p);
+  if (b.k === 'shot') return crash(G, p, assist);
   if (G.poss === p.t) { if (G.holds(p)) { if (!assist) handle(G, p, dt); } else offBall(G, p, dt); }
   else defend(G, p, dt, assist);
 };
@@ -44,17 +44,39 @@ function drop(b) {
   const y = 1.7, disc = b.vy * b.vy + 2 * K.G * Math.max(0, b.y - y), t = b.y > y ? (b.vy + Math.sqrt(disc)) / K.G : 0;
   return { x: clamp(b.x + b.vx * t, -K.L, K.L), z: clamp(b.z + b.vz * t, -K.W, K.W), t };
 }
-function loose(G, p, assist) {
-  const b = G.B, L = drop(b), d = hyp(p.x - L.x, p.z - L.z), rank = G.S[p.t].filter(q => q !== p && !G.down(q) && hyp(q.x - L.x, q.z - L.z) < d).length;
-  if (rank < (G.mode === 5 ? 2 : 2)) { go(p, L.x, L.z, 1, .15); if (!assist || 1) if (b.y > p.ht * 1.32 && b.y < 3.6 && b.vy < 0 && d < .9 && G.r.chance(.05 + .09 * G.q(p, 'ver'))) G.jump(p); return; }
-  const s = G.spot(p.t, 7 + p.i * .8, (p.i % 2 ? 1 : -1) * 3); go(p, s.x, s.z, .6, .5);
+/* leave the ground so he meets it at the top of his jump */
+function climb(G, p, b) {
+  if (p.y > 0 || p.st.k !== 'free' || b.y < p.ht * 1.33 + .12) return false;
+  const jh = (.4 + .52 * G.q(p, 'ver')) * p.M.jump, h = p.ht * 1.33 + jh * .8, up = Math.sqrt(2 * jh / K.G), disc = b.vy * b.vy + 2 * K.G * (b.y - h); if (disc < 0) return false;
+  const t = (b.vy + Math.sqrt(disc)) / K.G; if (Math.abs(t - up) > .035) return false;
+  return hyp(b.x + b.vx * t - p.x - p.vx * t * .5, b.z + b.vz * t - p.z - p.vz * t * .5) < .72 && G.r.chance(.16 + .3 * G.q(p, 'ver'));
 }
-function crash(G, p) {
-  const b = G.B, hx = b.x1, off = b.by.t === p.t, m = G.P[p.man], big = p.n.str + p.n.ver;
+/* a miss near him: go up and put it straight back in */
+function second(G, p) {
+  const b = G.B, t = b.k === 'shot' ? b.by.t : b.reb && b.last ? b.last.t : -1; if (t !== p.t || b.k === 'shot' && !b.hit) return false;
+  const A = p.ai, mate = p.t === G.user;
+  if (A.sid !== b.sid) { A.sid = b.sid; A.put = G.r.chance((.12 + .42 * G.q(p, 'oop') + .22 * G.q(p, 'dnk')) * (mate ? .4 : G.cpu(p) ? [.3, .6, .9, 1.1][G.lv.def] : .85)) ? G.t + (mate ? .26 : .06) + G.r.r(0, .16) : 1e9; }   // teammates leave you the first crack at it
+  if (G.t < A.put) return false; const L = G.putPlan(p); if (!L) return false; G.putback(p, L); return true;
+}
+function loose(G, p, assist) {
+  const b = G.B; if (!assist && second(G, p)) return;
+  if (climb(G, p, b)) return void G.jump(p);
+  const L = drop(b), d = hyp(p.x - L.x, p.z - L.z), rank = G.S[p.t].filter(q => q !== p && !G.down(q) && hyp(q.x - L.x, q.z - L.z) < d).length;
+  if (rank < 2) return void go(p, L.x, L.z, 1.08, .15);
+  const s = G.spot(p.t, 7 + p.i * .8, (p.i % 2 ? 1 : -1) * 3); go(p, s.x, s.z, .7, .5);
+}
+/* a shot is up: box out, crash the glass, or go get it before it drops. There's no goaltending out here */
+function crash(G, p, assist) {
+  const b = G.B, hx = G.hoop(b.by.t), off = b.by.t === p.t, m = G.P[p.man], big = p.n.str + p.n.ver, A = p.ai;
   if (b.by === p && b.t < .5) return;
+  if (b.hit) { if (!assist && second(G, p)) return; if (climb(G, p, b)) return void G.jump(p); }
+  if (!off && !assist && p.st.k === 'free') {
+    if (A.gsid !== b.sid) { A.gsid = b.sid; const jh = (.4 + .52 * G.q(p, 'ver')) * p.M.jump; A.gt = p.ht * 1.33 + jh > 3.22 && G.r.chance((G.cpu(p) ? [.03, .09, .17, .26][G.lv.def] : .13) * (.3 + G.q(p, 'blk'))) ? b.T - Math.sqrt(2 * jh / K.G) * .92 + G.r.n(.035) : 1e9; }
+    if (b.t > A.gt && hyp(p.x - hx, p.z) < 1.15) { A.gt = 1e9; return void G.jump(p); }
+  }
   if (off && big < .9 && G.mode === 5) { const s = G.spot(p.t, 8, p.z * dirOf(p.t) * .6); go(p, s.x, s.z, .7, .5); return; }
-  const a = off ? Math.atan2(p.z, p.x - hx) : Math.atan2(m.z, m.x - hx), r = off ? 1.6 : Math.min(1.7, Math.max(.7, hyp(m.x - hx, m.z) - .9));
-  go(p, hx + Math.cos(a) * r, Math.sin(a) * r, .95, .2);
+  const a = off ? Math.atan2(p.z, p.x - hx) : Math.atan2(m.z, m.x - hx), r = off ? 1.5 : A.gt < 9 ? .6 : Math.min(1.7, Math.max(.7, hyp(m.x - hx, m.z) - .9));
+  go(p, hx + Math.cos(a) * r, Math.sin(a) * r, 1, .2);
 }
 
 /* ---------- with the ball ---------- */
@@ -77,6 +99,8 @@ function odds(G, p, c, x = p.x, z = p.z) {
   return pg + (1 - pg) * (.12 + .28 * S * (1 - .75 * c));
 }
 AI.odds = odds;
+/* how good he likes his chances at a Gamebreaker */
+const nerve = G => G.user < 0 ? .6 : .56;
 function handle(G, p, dt) {
   const A = p.ai, t = p.t, hx = G.hoop(t), s = dirOf(t), d = G.hd(p), r = G.r, n = p.n;
   A.hold += dt; A.th -= dt;
@@ -88,11 +112,12 @@ function handle(G, p, dt) {
     const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), fin = G.canFinish(p), val = valueAt(t, p.x, p.z);
     let best = -1, act = null; const opt = (v, k, q) => { v += r.r(0, .16 * (1.35 - iq)); if (v > best) { best = v; act = { k, q }; } };
     opt(1.06 - pat * 1.05 + (back ? .5 : 0), 'hold');
-    if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
-    if (fin) opt((fin === 'dunk' ? 1.2 : .74) + (road > .5 ? .25 : 0) - (G.near(hx, 0, 1 - t).d < 1.4 && !p.M.nb ? .12 : 0), 'finish');
+    if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = G.wins(t, val) ? nerve(G) * (1 - .3 * c) : odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
+    if (fin) opt((fin === 'dunk' ? 1.2 : .74) + (road > .5 ? .25 : 0) - (G.near(hx, 0, 1 - t).d < 1.4 && !p.M.nb ? .12 : 0) - (G.wins(t, 1) ? .25 : 0), 'finish');
     if (id === 'bolt' && d < 12.8) opt(1.6, 'finish');
     if (d > 1.6 && !(back && road < .8)) opt((.5 + .66 * road) * (.62 + .54 * (n.dnk + n.spd + n.str) / 3) + (front < .1 && dd < 3 ? .16 : 0) + (['big', 'red', 'twist', 'quake', 'fly', 'crown'].includes(id) ? .5 : 0) + (G.since < 4 ? .12 * road : 0), 'drive');
     if (dd < 1.95 && front > .15 && p.stam > .18 && !back) opt(.7 + .46 * n.drb - p.combo * .1 + (id === 'cross' || id === 'blink' ? .6 : 0), 'move');
+    for (const q of G.S[t]) if (q !== p && G.isUp(q)) opt((G.cpu(p) ? [.5, .9, 1.3, 1.6][G.lv.sho] : 1.25) + .5 * n.pas, 'lob', q);                                   // he's already up there, throw it
     if (G.t > (G.lobAt[t] || 0) && r.chance(.35 + .5 * iq)) for (const q of G.S[t]) {
       const L = G.lobPlan(p, q); if (!L || L.v < .6) continue;
       opt(L.v * (d >= K.HX - .7 ? 1.3 : 1.12) * (.72 + .42 * n.pas) + (id === 'portal' ? .4 : 0) - (A.hold < .5 ? .15 : 0) - .1, 'lob', q);
@@ -133,6 +158,7 @@ function handle(G, p, dt) {
 }
 
 /* ---------- without the ball ---------- */
+const N0 = (G, p) => G.near(p.x, p.z, 1 - p.t).d;
 function offBall(G, p, dt) {
   const A = p.ai, T = A.task, h = G.B.p || G.B.to, t = p.t; if (!h) return;
   if (T) {
@@ -150,6 +176,10 @@ function offBall(G, p, dt) {
     }
     if (T.k === 'roll') { if (p.n.dnk > .6 || p.n.sho < .55) A.task = { k: 'cut', t: 0, w: p.z > 0 ? 1 : -1 }; else A.task = null; return; }
     if (T.k === 'cut') { const s = G.spot(t, 1.5, T.w * dirOf(t) * .9); if (go(p, s.x, s.z, 1, .4) < .5 || T.t > 2.4) { A.task = null; } return; }
+  }
+  /* near the rim with a step on his man: up he goes, calling for it */
+  if (G.t > (G.callAt && G.callAt[t] || 0) && G.B.p === h && p.st.k === 'free' && p.y <= 0 && G.hd(p) < 3.6 && G.hd(p) > .8 && G.hd(h) > 2.4 && G.hd(h) < 12.5 && h.x * dirOf(t) > 0 && G.since > 1 && !p.M.ghost && p.stuck <= 0) {
+    if (G.r.chance(dt * (.08 + .5 * G.q(p, 'oop')) * (t === G.user ? 1.35 : 1) * (N0(G, p) > 1 ? 1.5 : .7))) { G.callAt = G.callAt || [0, 0]; G.callAt[t] = G.t + G.r.r(6, 13); return void G.callOop(p); }
   }
   /* somebody cuts every couple of seconds */
   if (G.t > (G.cutAt || 0) && h.x * dirOf(t) > 0) {

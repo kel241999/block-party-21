@@ -30,7 +30,7 @@ function sheet() {
 }
 
 class View {
-  constructor(R) { this.R = R; this.A = []; this.Z = []; this.t = 0; this.side = 0; this.ang = 0; this.shake = 0; this.F = [0, 0]; this.ballAt = [0, 1, 0]; this.ballOff = [0, 0, 0]; this.spin = BP.mat.id(); this.net = [{ t: 9, k: 0 }, { t: 9, k: 0 }]; this.rate = 1; this.hype = 0; this.trail = []; this.still = []; this.cam = { eye: [-10, 5, 0], at: [0, 1, 0], fov: 1 }; this.fresh(); }
+  constructor(R) { this.R = R; this.A = []; this.Z = []; this.t = 0; this.side = 0; this.ang = 0; this.shake = 0; this.F = [0, 0]; this.ballAt = [0, 1, 0]; this.ballOff = [0, 0, 0]; this.spin = BP.mat.id(); this.net = [{ t: 9, k: 0 }, { t: 9, k: 0 }]; this.iron = [{ t: 9, k: 0 }, { t: 9, k: 0 }]; this.rate = 1; this.hype = 0; this.trail = []; this.still = []; this.cam = { eye: [-10, 5, 0], at: [0, 1, 0], fov: 1 }; this.fresh(); }
   /* everything the graphics chip can forget */
   fresh() { this.atlas = this.R.texture(sheet(), { clamp: 1 }); this.R.asphalt = this.R.makeAsphalt(); BP.fanTex = null; }
   clear() { for (const a of this.A) this.drop(a); this.A = []; if (this.refA) this.drop(this.refA); this.refA = null; this.Z = []; this.trail = []; }
@@ -74,8 +74,17 @@ class View {
       case 'theft': this.streak([e.x0, 1, e.z0], [p.x, 1, p.z], c, .4, .4); this.burst(p.x, 1.1, p.z, 24, c, { v: 5 }); this.kick(.25); break;
       case 'bolt': { const x = this.G.hoop(p.t); this.bolt([p.x, 1.2, p.z], [x, 3.1, 0], [.5, .85, 1.2], .5); this.bolt([p.x, 1.4, p.z], [x, 3.0, 0], [.8, .95, 1.3], .35); this.wave(p.x, p.z, c, 3, .5); this.flash = { t: 0, c: [.7, .9, 1] }; this.kick(.6); break; }
       case 'quake': { const x = this.G.hoop(p.t); this.wave(x, 0, [1, .5, .15], 12, 1); this.wave(x, 0, [1, .6, .3], 8, .7); for (let i = 0; i < 7; i++) this.puff({ x: x - Math.sign(x) * Math.random() * 6, y: .03, z: (Math.random() - .5) * 9, a: 1.2, b: 2, life: 2.6, c: [.03, .02, .02], al: .9, cell: 10, mode: 1, add: 0 }); this.dust(x, 0, 40, 3); this.kick(1); break; }
-      case 'dunk': { const x = this.G.hoop(p.t); this.net[p.t].t = 0; this.net[p.t].k = 1; this.burst(x, 3, 0, p.fire > 0 || p.on ? 46 : 22, p.fire > 0 ? [1, .4, .08] : p.on ? c : [1, .9, .7], { v: 6 }); this.kick(e.kind === 'oop' || p.on ? .75 : .45); this.hypeUp(e.kind === 'oop' ? 1 : .8); if (!this.fast) this.slowmo(.55, .32); break; }
-      case 'score': if (e.how !== 'dunk' && e.how !== 'oop') { this.net[p.t].t = 0; this.net[p.t].k = .7; if (e.green) this.burst(this.G.hoop(p.t), 3, 0, 20, [.2, 1, .45], { v: 3.4 }); } this.hypeUp(e.half ? 1 : e.val > 1 ? .7 : .45); if (e.half) this.kick(.3); break;
+      case 'iron': { const n = this.iron[e.s > 0 ? 0 : 1], k = clamp(e.v / 8) * .045; if (n.k * Math.exp(-n.t * 7) < k) { n.t = 0; n.k = k; n.deep = 0; } if (e.v > 2.2) this.burst(e.x, e.y - .1, e.z, Math.min(9, 2 + e.v | 0), [1, .72, .35], { v: 1.6 + e.v * .25 }); break; }
+      case 'glass': if (e.v > 1.5) this.puff({ x: e.x + e.s * .1, y: e.y, z: e.z, a: .1, b: .42, life: .2, c: [1, 1, 1], al: .8, cell: 4 }); break;
+      case 'snatch': this.burst(p.x, p.y + 2.5, p.z, 22, [1, .95, .8], { v: 5 }); this.kick(.3); this.hypeUp(.8); break;
+      case 'putgot': this.burst(this.G.B.x, 3, this.G.B.z, 14, [1, .85, .4], { v: 4 }); break;
+      case 'callup': this.wave(p.x, p.z, [1, .8, .2], 1.6, .5); break;
+      case 'gb': this.flash = { t: 0, c: [1, .8, .3] }; this.gw = this.gw || 0; this.gt = 0; break;
+      case 'gbhit': this.wave(p.x, p.z, [1, .8, .25], 2 + e.n, .5); this.burst(p.x, 1.2 + p.y, p.z, 16 + e.n * 10, [1, .8, .25], { v: 3 + e.n }); break;
+      case 'gbok': this.flash = { t: 0, c: [1, .85, .3] }; this.kick(.6); this.hypeUp(1); break;
+      case 'gbfail': this.kick(.7); this.flash = { t: 0, c: [1, .15, .1] }; break;
+      case 'dunk': { const x = this.G.hoop(p.t), n = this.iron[p.t]; n.t = 0; n.deep = 1; n.k = .10 + clamp((p.kg - 80) / 80) * .10; this.net[p.t].t = 0; this.net[p.t].k = 1; this.burst(x, 3, 0, p.fire > 0 || p.on ? 46 : 22, p.fire > 0 ? [1, .4, .08] : p.on ? c : [1, .9, .7], { v: 6 }); this.kick((e.kind === 'oop' || e.kind === 'put' || p.on ? .7 : .42) * (.75 + p.kg / 340)); this.hypeUp(e.kind === 'oop' || e.kind === 'put' ? 1 : .8); if (!this.fast) this.slowmo(.55, .32); break; }
+      case 'score': if (e.how !== 'dunk' && e.how !== 'oop' && e.how !== 'put') { this.net[p.t].t = 0; this.net[p.t].k = .7; if (e.green) this.burst(this.G.hoop(p.t), 3, 0, 20, [.2, 1, .45], { v: 3.4 }); } this.hypeUp(e.half ? 1 : e.val > 1 ? .7 : .45); if (e.half) this.kick(.3); break;
       case 'block': { const b = this.G.B; this.burst(b.x, b.y, b.z, 26, [1, .95, .8], { v: 7 }); this.puff({ x: b.x, y: b.y, z: b.z, a: .3, b: 1.6, life: .3, c: [1, 1, 1], al: 2, cell: 5 }); this.kick(e.hard ? .55 : .3); this.hypeUp(.8); this.slowmo(.35, .4); break; }
       case 'steal': this.burst(p.x, 1, p.z, 8, [1, 1, 1], { v: 3 }); this.hypeUp(.4); break;
       case 'ankle': this.dust(e.q.x, e.q.z, 12, 1.5); this.hypeUp(.9); this.slowmo(.5, .4); break;
@@ -97,7 +106,7 @@ class View {
   /* ---------- one picture ---------- */
   frame(dt, al, o = {}) {
     const R = this.R, G = this.G, W = this.W; if (!G || !W) return; this.t += dt; const L = (a, b) => lerp(a, b, al), b = G.B, B = [], D = [], bub = [];
-    if (this.sm) { this.sm.t += dt; if (this.sm.t > this.sm.d) this.sm = null; } this.rate = this.sm ? lerp(this.sm.r, 1, ease(clamp((this.sm.t / this.sm.d - .6) / .4))) : 1; const sdt = dt * this.rate * (o.pause ? 0 : 1);
+    if (this.sm) { this.sm.t += dt; if (this.sm.t > this.sm.d) this.sm = null; } this.rate = this.sm ? lerp(this.sm.r, 1, ease(clamp((this.sm.t / this.sm.d - .6) / .4))) : 1; const gb = G.gb, sdt = dt * this.rate * (o.pause || gb ? 0 : 1); this.gw = clamp((this.gw || 0) + dt * (gb ? 2.4 : -3)); if (gb) { this.gp = gb.p; this.gt = (this.gt || 0) + dt; }
     let held = null, slow = 0; const camF = this.cam; const ph = G.ph;
     const bs = b.lx !== undefined && hyp(b.x - b.lx, b.z - b.lz) < 1.5 ? [L(b.lx, b.x), L(b.ly, b.y), L(b.lz, b.z)] : [b.x, b.y, b.z], look = b.k === 'held' ? null : bs, hx = G.hoop(G.poss), rimAt = t => [G.hoop(t) - (t ? -1 : 1) * .24, 3.06, 0];
     for (const a of this.A) {
@@ -114,6 +123,7 @@ class View {
       if (on) { const c = col(BP.POWERS[on].col); rim = rim || [c[0], c[1], c[2], (on === 'big' ? .24 : .46) + .12 * Math.sin(this.t * 8)]; this.aura(a, p, on, c, x, y, z, it, bub, D, o.pause ? 0 : sdt); if (on === 'slow') slow = 1; }
       for (const q of G.S[p.t]) if (q !== p && q.on && ['brk', 'crown', 'rain'].includes(q.on.id)) { const c = col(BP.POWERS[q.on.id].col); rim = rim || [c[0], c[1], c[2], .55]; if (q.on.id === 'brk' && hyp(p.vx, p.vz) > 4 && !o.pause) this.speed(a, c); }
       if (p.st.k === 'stone') { a.gray = lerp(a.gray || 0, 1, 1 - Math.exp(-dt * 16)); rim = null; } else a.gray = lerp(a.gray || 0, 0, 1 - Math.exp(-dt * 8)); if (a.gray > .02) it.stone = a.gray;
+      if (gb && gb.p === p || p.gold) rim = [1, .72, .16, .85 + .25 * Math.sin(this.t * 9)];
       if (rim) it.rim = rim; B.push(it);
     }
     /* the ref */
@@ -122,21 +132,29 @@ class View {
     const want = held ? held.ball : bs, id = held ? held.p.id : b.k; if (this.ballOwn !== id) { this.ballOwn = id; const d = [this.ballAt[0] - want[0], this.ballAt[1] - want[1], this.ballAt[2] - want[2]]; this.ballOff = Math.hypot(...d) < 1.7 ? d : [0, 0, 0]; } const fade = Math.exp(-dt * 17); this.ballOff = this.ballOff.map(v => v * fade); const old = this.ballAt, at = this.ballAt = [want[0] + this.ballOff[0], want[1] + this.ballOff[1], want[2] + this.ballOff[2]];
     if (b.y > -5 || held) { const M = this.roll(at, old, dt, held), brick = b.brick && b.k === 'shot'; D.push(Object.assign({ M }, brick ? W.brick : W.ball)); }
     this.ballTrail(b, at, dt, o.pause);
-    for (let t = 0; t < 2; t++) { const n = this.net[t]; n.t += sdt; const e = Math.exp(-n.t * 3.4) * n.k, M = BP.mat.id(), s = Math.sin(n.t * 17); M[5] = 1 + e * .5 * Math.max(0, Math.cos(n.t * 9)) - e * .22 * Math.max(0, -Math.cos(n.t * 9)); M[4] = -e * .34 * s; M[6] = -e * .2 * Math.cos(n.t * 13); M[0] = M[10] = 1 - e * .1 + (n.t < .12 ? .08 : 0); M[12] = G.hoop(t); M[13] = 3.05; D.push(Object.assign({ M }, W.net)); }
+    this.hoops(D, sdt);
+    for (let t = 0; t < 2; t++) { const n = this.net[t]; n.t += sdt; const e = Math.exp(-n.t * 3.4) * n.k, M = BP.mat.id(), s = Math.sin(n.t * 17); M[5] = 1 + e * .5 * Math.max(0, Math.cos(n.t * 9)) - e * .22 * Math.max(0, -Math.cos(n.t * 9)); M[4] = -e * .34 * s; M[6] = -e * .2 * Math.cos(n.t * 13); M[0] = M[10] = 1 - e * .1 + (n.t < .12 ? .08 : 0); M[12] = G.hoop(t); M[13] = 3.05 - this.iron[t].a * .381; D.push(Object.assign({ M }, W.net)); }
     if (W.train) { const T = (this.t + 16) % 38; if (T < 8.5) { const M = BP.mat.id(); M[12] = -120 + T * 25; for (const s of W.train) D.push(Object.assign({ M, cast: 0 }, s)); if (!this.rumble) { this.rumble = 1; this.sound && this.sound('train'); } } else this.rumble = 0; }
     this.marks(G, o); this.move(sdt, dt, b, at, o);
-    R.fx.cold = lerp(R.fx.cold, slow, 1 - Math.exp(-dt * 7)); R.fx.hit = this.flash ? Math.max(0, 1 - this.flash.t * 3) * (this.calm ? 0 : 1) : 0; if (this.flash) { this.flash.t += dt; if (this.flash.t > .4) this.flash = null; }
+    R.fx.cold = lerp(R.fx.cold, gb ? 1 : slow, 1 - Math.exp(-dt * 7)); R.fx.hit = this.flash ? Math.max(0, 1 - this.flash.t * 3) * (this.calm ? 0 : 1) : 0; if (this.flash) { this.flash.t += dt; if (this.flash.t > .4) this.flash = null; }
     this.hype = Math.max(0, this.hype - dt * .42); W.hype = lerp(W.hype || 0, this.hype, 1 - Math.exp(-dt * 5));
     /* shade under every foot */
     const F = R.feet || (R.feet = new Float32Array(48)); F.fill(0); let k = 0; for (const a of this.A.concat(this.refA || [])) { if (k > 11) break; const u = a.feet, y = Math.min(u[0][1], u[1][1]) - .08; F.set([(u[0][0] + u[1][0]) / 2, Math.max(0, y), (u[0][2] + u[1][2]) / 2, 1], k++ * 4); }
     R.begin(this.cam, W.env); if (W.env.wet) this.rainfall(dt, o.pause); this.sparks(sdt || (o.pause ? 0 : 0)); R.draw(W, D, B); R.finish(this.atlas, bub); this.first = 0;
+  }
+  /* the rims: they give when something hits them, then spring back */
+  hoops(D, dt) {
+    for (const t of [0, 1]) {
+      const n = this.iron[t], s = t ? -1 : 1; n.t += dt; const a = n.a = n.k * Math.exp(-n.t * (n.deep ? 4.2 : 7)) * Math.cos(n.t * (n.deep ? 21 : 46)), c = Math.cos(a), q = Math.sin(a);
+      D.push(Object.assign({ M: new Float32Array([c * s, q, 0, 0, -q * s, c, 0, 0, 0, 0, s, 0, s * (BP.K.HX + .381 - .381 * c), 3.05 - .381 * q, 0, 1]) }, this.W.ring));
+    }
   }
   roll(at, old, dt, held) {
     const dx = at[0] - old[0], dz = at[2] - old[2], v = Math.hypot(dx, dz), S = this.spin, r = .119; let ax = 0, az = 0, w = 0; if (held) { w = dt * 5; const f = held.p.f; ax = -Math.sin(f); az = Math.cos(f); } else if (v > 1e-4) { w = v / r * .35; const b = this.G.B.k === 'shot' ? -1 : 1; ax = dz / v * b; az = -dx / v * b; }
     if (w) { const c = Math.cos(w), s = Math.sin(w), t = 1 - c, m = [t * ax * ax + c, s * az, t * ax * az, 0, -s * az, c, s * ax, 0, t * ax * az, -s * ax, t * az * az + c, 0, 0, 0, 0, 1]; this.spin = BP.mat.mul(new Float32Array(m), S); } const M = Float32Array.from(this.spin); for (let i = 0; i < 11; i++) if (i % 4 !== 3) M[i] *= r; M[12] = at[0]; M[13] = at[1]; M[14] = at[2]; return M;
   }
   ballTrail(b, at, dt, pause) {
-    const hot = b.fire || b.by && b.by.fire > 0, green = b.grade === 'green', fly = b.k === 'shot' || b.k === 'lob' && !b.por || b.k === 'pass'; if (fly) { this.trail.push([at[0], at[1], at[2]]); if (this.trail.length > 16) this.trail.shift(); if (hot && !pause) this.puff({ x: at[0], y: at[1], z: at[2], vy: .5, a: .22, b: .03, life: .36, c: [1.2, .36, .05], al: .75, cell: 3, rot: Math.random() * 6 }); } else if (this.trail.length) this.trail.shift();
+    const hot = b.fire || b.gb || b.by && b.by.fire > 0, green = b.grade === 'green', fly = b.k === 'shot' || b.k === 'lob' && !b.por || b.k === 'pass'; if (fly) { this.trail.push([at[0], at[1], at[2]]); if (this.trail.length > 16) this.trail.shift(); if (hot && !pause) this.puff({ x: at[0], y: at[1], z: at[2], vy: .5, a: .22, b: .03, life: .36, c: [1.2, .36, .05], al: .75, cell: 3, rot: Math.random() * 6 }); } else if (this.trail.length) this.trail.shift();
     if (this.trail.length > 2) { const c = hot ? [1.4, .45, .08] : green ? [.12, 1, .35] : b.k === 'lob' ? [1, .85, .3] : [.55, .6, .7], n = this.trail.length; this.tr = { P: this.trail.map((p, i) => [p[0], p[1], p[2], .085 * (i + 1) / n, (hot || green ? .7 : .22) * (i + 1) / n]), c }; } else this.tr = null;
   }
   speed(a, c) { for (const i of [0, 1]) { const f = a.feet[i]; this.puff({ x: f[0], y: f[1] + .1, z: f[2], a: .12, b: .02, life: .25, c, al: .8, cell: 0 }); } }
@@ -203,6 +221,7 @@ class View {
     if (o.intro) { const u = ease(clamp(o.intro)); const a = lerp(-.9, 0, u) + goal, dd = lerp(6.2, this.D, u); eye = [this.F[0] - Math.cos(a) * dd, lerp(1.5, this.H, u), this.F[1] - Math.sin(a) * dd]; see = [this.F[0] + c * this.Lk * u, lerp(1.35, this.Yk, u), this.F[1] * u]; }
     if (G.ph === 'over') { this.ot = (this.ot || 0) + dt; const p = this.star || G.S[G.win][0], a = this.ot * .22 + .6; const e2 = [p.x + Math.cos(a) * 4.4, 1.75, p.z + Math.sin(a) * 4.4], w = ease(clamp(this.ot / 1.6)); eye = eye.map((v, i) => lerp(v, e2[i], w)); see = see.map((v, i) => lerp(v, [p.x, tall ? .55 : 1.1, p.z][i], w)); fv = lerp(fv, tall ? .92 : .66, w); } else this.ot = 0;
     if (this.zoom) { const z = this.zoom; z.t += dt; const w = Math.sin(clamp(z.t / z.d) * Math.PI) * (this.calm ? .1 : .30); see = see.map((v, i) => lerp(v, [z.p.x, 1.4, z.p.z][i], w * 1.2)); eye = eye.map((v, i) => lerp(v, [z.p.x, 2, z.p.z][i], w)); if (z.t > z.d) this.zoom = null; }
+    if (this.gw > 0 && this.gp) { const p = this.gp, w = ease(this.gw), a = goal + 2.5 + (this.gt || 0) * .22, d = tall ? 4.5 : 3.7; const e2 = [p.x + Math.cos(a) * d, 1.35 + p.y * .6, p.z + Math.sin(a) * d]; eye = eye.map((v, i) => lerp(v, e2[i], w)); see = see.map((v, i) => lerp(v, [p.x, 1.12 + p.y, p.z][i], w)); fv = lerp(fv, tall ? .80 : .56, w); }
     if (this.shake > .003) { const m = this.shake * .16, T = this.t * 47; eye[1] += Math.sin(T) * m; eye[2] += Math.cos(T * 1.3) * m; see[1] += Math.sin(T * 1.7) * m * .6; this.shake *= Math.exp(-dt * 6.5); }
     C.back = eye[0] < -12.2 ? -1 : eye[0] > 12.2 ? 1 : 0; C.eye = eye; C.at = see; C.fov = fv; C.dt = dt; C.dir = [c, q];
   }

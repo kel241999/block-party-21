@@ -1,4 +1,5 @@
-/* The game itself: court, ball, players, rules. No drawing here, so it also runs in tests.
+/* The game itself: court, players, rules. The ball in the air is in rim.js, powers and refs in powers.js, the winning shot in clutch.js.
+   No drawing here, so it also runs in tests.
    Team 0 always attacks the +x hoop, team 1 the -x hoop. Metres and seconds. */
 (function (BP) {
 'use strict';
@@ -112,6 +113,7 @@ class Sim {
   press(k, o) {
     const p = this.me(), b = this.B, I = this.inp;
     if (!p) return;
+    if (this.ph === 'gb') return this.gbTap();
     if (k === 'power') return void this.power(p);
     if (this.ph === 'ft') { if (k === 'shoot' && this.ft && this.ft.p === p && p.st.k === 'free' && this.pt > .5) { this.startShot(p, { ft: 1 }); } return; }
     if (this.ph !== 'live') return;
@@ -124,7 +126,7 @@ class Sim {
       else if (k === 'move') this.flick(p, o || 'tap');
       else if (k === 'screen') this.callScreen(p);
     } else {
-      if (k === 'shoot') this.jump(p);
+      if (k === 'shoot') this.goUp(p);
       else if (k === 'move') this.steal(p);
       else if (k === 'pass') this.swap();
       else if (k === 'lob') this.swap();
@@ -155,8 +157,8 @@ class Sim {
 
   /* ---------- one tick, a sixtieth of a second ---------- */
   step() {
-    const dt = K.DT;
-    this.t += dt; this.pt += dt; this.since += dt; this.grace = Math.max(0, this.grace - dt);
+    const dt = K.DT; if (this.ph === 'gb') { this.pt += dt; return this.gbStep(dt); }
+    this.t += dt; this.pt += dt; this.wantPut(); this.since += dt; this.grace = Math.max(0, this.grace - dt);
     BP.mods(this);
     for (const p of this.P) this.tickMeters(p, dt);
     if (this.ph === 'check' && this.pt > .7) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
@@ -193,6 +195,7 @@ class Sim {
       case 'move': if (s.t >= s.d) { this.set(p, 'free', 0); if (p.next) { const n = p.next; p.next = null; if (this.holds(p) && this.ph === 'live') this.flick(p, n); } } return;
       case 'shoot': return this.tickShot(p, dt);
       case 'fin': return this.tickFinish(p, dt);
+      case 'up': return this.tickUp(p);
       case 'jump': {
         p.vy -= K.G * dt; p.y += p.vy * dt;
         if (s.swoop && s.t < .7) { const k = Math.min(1, dt * 7), b = this.B; p.x += (clamp(s.swoop.x, -K.L, K.L) - p.x) * k; p.z += (s.swoop.z - p.z) * k; p.y = Math.max(p.y, Math.min(1.7, s.t * 6)); p.vy = Math.max(p.vy, 0); }
@@ -212,7 +215,7 @@ class Sim {
   }
   move(p, dt) {
     const s = p.st, M = p.M, b = this.B, has = this.holds(p);
-    if (s.k === 'fin') return;
+    if (s.k === 'fin' || s.k === 'up') return;
     let tx = 0, tz = 0, a = (15 + 19 * this.q(p, 'acc')) * M.acc;
     if (s.k === 'free' || s.k === 'catch' || s.k === 'pass' || s.k === 'fake') {
       if (p.burst > 0) p.burst -= dt; let v = this.top(p) * p.run * (has ? .87 + .1 * this.q(p, 'drb') + (p.burst > 0 ? .2 : 0) : 1); if (has && p.burst > 0) a *= 1.6;
@@ -411,6 +414,7 @@ class Sim {
 
   /* ---------- alley-oops ---------- */
   lobPlan(p, q) {
+    if (q !== p && this.isUp(q)) { const T = clamp(.34 + .031 * this.hd(p), .4, .92); return { q, T, J: T, r0: 1, v: .99, d: this.hd(p), up: 1 }; }
     if (q === p || this.down(q) || q.st.k === 'stone' || q.st.k !== 'free' && q.st.k !== 'scr') return null;
     const d = this.hd(p), dq = this.hd(q), r0 = 1.35 + 1 * this.q(q, 'ver') + (q.M.fly ? 5 : 0), J = .46 + (q.M.fly ? .25 : 0);
     const run = Math.max(0, dq - r0) / (this.top(q) * 1.08) + (dq > r0 ? .16 : 0), T = .74 + .046 * d, need = run + J;
@@ -420,15 +424,18 @@ class Sim {
     return { q, T: Math.max(T, need), J, r0, v: clamp(v, .05, .97), d };
   }
   lobTarget(p) { let b = null; for (const q of this.S[p.t]) { const l = this.lobPlan(p, q); if (l && (!b || l.v > b.v)) b = l; } return b ? b.q : null; }
-  lob(p, q) {
+  lob(p, q, o = {}) {
     const L = this.lobPlan(p, q);
     if (!L || !this.holds(p)) return;
     const hx = this.hoop(p.t), a = Math.atan2(q.z, q.x - hx), half = this.hd(p) >= K.HX - .7;       // thrown from half court or deeper
+    if (!o.gb && !o.dud && this.breaker(p, half ? 2 : 1, 'lob', { q })) return;
     const por = this.has(p, 'portal');
     this.set(p, 'pass', .36, { a: Math.atan2(-p.z, hx - p.x), m: 'lob' });
-    this.B = { k: 'lob', p: null, by: p, to: q, t: 0, T: por ? Math.min(L.T, L.T) : L.T, J: L.J, x: p.x, y: 2.2, z: p.z, x0: p.x, y0: 2.2, z0: p.z, x1: hx + Math.cos(a) * .5, z1: Math.sin(a) * .5, y1: 3.4, v: por ? .98 : L.v,
+    this.B = { k: 'lob', p: null, by: p, to: q, t: 0, T: por ? Math.min(L.T, L.T) : L.T, J: L.J, x: p.x, y: 2.2, z: p.z, x0: p.x, y0: 2.2, z0: p.z, x1: hx + Math.cos(a) * .5, z1: Math.sin(a) * .5, y1: 3.4, v: o.gb ? 1 : o.dud ? 0 : por ? .98 : L.v, gb: o.gb, dud: o.dud, up: L.up,
       val: half ? 2 : 1, half, por, tap: null, vx: 0, vy: 0, vz: 0, win: .06 + .035 * this.q(q, 'oop') };
-    q.oop = { r0: L.r0, a }; q.ai.task = null; if (q.st.k === 'scr') this.set(q, 'free', 0);
+    if (L.up) { this.B.jump = 1; this.finish(q, 'oop', { J: L.J, val: half ? 2 : 1, half, by: p, y0: q.y, gb: o.gb }); for (const n of this.S[1 - p.t]) if (n.id !== this.ctrl && n.st.k === 'free' && hyp(n.x - hx, n.z) < 1.9 && this.r.chance(.06 + .3 * this.q(n, 'diq'))) n.ai.up = { p: q, at: this.t + this.r.r(.05, .25) }; }
+    else q.oop = { r0: L.r0, a };
+    q.ai.task = null; if (q.st.k === 'scr') this.set(q, 'free', 0);
     this.e('lob', { p, q, half, por }); this.pickCtrl();
   }
   tap(b) { if (b.tap === null) { b.tap = b.t - (b.T - .1); this.e('tap', { p: b.to, good: Math.abs(b.tap) <= b.win }); } }
@@ -525,12 +532,14 @@ class Sim {
   }
   shootKey(p) { const f = this.canFinish(p); if (this.has(p, 'bolt') && this.hd(p) < 13) return this.finish(p, 'bolt'); if (f) this.finish(p, f); else this.startShot(p); }
   startShot(p, o = {}) {
+    if (!o.ft && !o.gb && !o.dud && this.breaker(p, valueAt(p.t, p.x, p.z), 'shoot', o)) return;
     const d = this.hd(p), val = o.ft ? 1 : valueAt(p.t, p.x, p.z), hook = this.has(p, 'hook') && val === 1 && !o.ft;
     let T = (.68 - .15 * this.q(p, 'sho') + (d > 9 ? .05 : 0)) * (hook ? .95 : 1);
     if (this.has(p, 'pop') && this.t - p.caught < 1.3) T = .32; if (this.has(p, 'hood') && val === 1) T = .40; if (o.ft) T = .85;
     const mv = hyp(p.vx, p.vz), away = (p.vx * (this.hoop(p.t) - p.x) - p.vz * p.z) < -1.5;
-    const s = this.set(p, 'shoot', T + .62, { T, rel: 0, ft: o.ft, val, hook, d0: d, mv: p.st.k === 'move' && p.st.m === 'step' ? 1 : mv, fade: away || mv > 5 });
+    const s = this.set(p, 'shoot', T + .62, { T, rel: 0, ft: o.ft, gb: o.gb, dud: o.dud, val, hook, d0: d, mv: p.st.k === 'move' && p.st.m === 'step' ? 1 : mv, fade: away || mv > 5 });
     if (p.id !== this.ctrl || o.auto) s.at = T + this.r.n(this.cpu(p) ? [.092, .072, .060, .048][this.lv.sho] : .061);
+    if (o.gb || o.dud) s.at = T;
     p.stam = Math.max(0, p.stam - .02); this.e('shoot', { p, val, hook });
     /* defenders get a hand up */
     for (const q of this.S[1 - p.t]) if (!o.ft && q.id !== this.ctrl && q.st.k === 'free' && hyp(q.x - p.x, q.z - p.z) < 2.6) q.ai.up = { p, at: this.t + T - .24 + (1 - this.q(q, 'diq')) * this.r.r(0, .26) + this.r.r(-.04, .07) + (this.cpu(q) ? [.13, .05, 0, -.02][this.lv.def] : 0) };
@@ -552,51 +561,19 @@ class Sim {
   release(p) {
     const s = p.st; if (s.rel || !this.holds(p)) return;
     s.rel = s.t;
-    const e = s.t - s.T, g = this.green(p), ae = Math.abs(e), c = s.ft ? 0 : this.contest(p) * p.M.con, S = this.skill(p, s.d0), grn = ae <= g;
+    const e = s.t - s.T, g = this.green(p), ae = Math.abs(e), c = s.ft ? 0 : this.contest(p) * p.M.con, S = this.skill(p, s.d0), grn = s.gb ? true : s.dud ? false : ae <= g;
     let made, grade = grn ? 'green' : ae <= g + .04 ? (e < 0 ? 'early' : 'late') : e < 0 ? 'vearly' : 'vlate';
-    if (!s.ft && !grn && !p.M.nb) { const q = this.swat(p); if (q) return this.blocked(q, p); }
+    if (!s.ft && !s.gb) { const q = this.swat(p, grn ? .5 : 1); if (q) return this.blocked(q, p); }            // even a green can be blocked
     if (grn) made = true;
-    else if (p.M.brick) made = false;
+    else if (p.M.brick || s.dud) made = false;
     else if (p.fire > 0) made = true;
     else made = this.r.chance(ae <= g + .04 ? .2 + .42 * S * (1 - .75 * c) + (s.ft ? .15 : 0) : .03 + .16 * S * (1 - c));
     if (!s.ft) { p.ss.fga++; if (grn) { p.ss.grn++; this.charge(p, 8); } }
     this.e('release', { p, grade, val: s.val, d: s.d0, c });
     let foul = null;
-    if (!s.ft) for (const q of this.S[1 - p.t]) if (q.st.k === 'jump' && hyp(q.x - p.x, q.z - p.z) < .8 && this.once(q, p, 'sf', 2)) { foul = this.ref.see('shot', q, p, clamp(.22 + .4 * (1 - this.q(q, 'diq')) + this.r.r(0, .25)), true); if (foul) break; }
-    this.launch(p, { made, grade, val: s.val, ft: s.ft, hook: s.hook, foul, brick: p.M.brick && !grn });
+    if (!s.ft && !s.gb) for (const q of this.S[1 - p.t]) if (q.st.k === 'jump' && hyp(q.x - p.x, q.z - p.z) < .8 && this.once(q, p, 'sf', 2)) { foul = this.ref.see('shot', q, p, clamp(.22 + .4 * (1 - this.q(q, 'diq')) + this.r.r(0, .25)), true); if (foul) break; }
+    this.launch(p, { made, grade, val: s.val, ft: s.ft, gb: s.gb, hook: s.hook, foul, brick: (p.M.brick || s.dud) && !grn });
   }
-  launch(p, o) {
-    const hx = this.hoop(p.t), y0 = p.y + p.ht * 1.27 * p.M.size, d = hyp(hx - p.x, p.z), G = K.G;
-    const ap = Math.max(y0 + .5, o.lay ? 3.55 : 3.5 + .24 * d + (p.M.tall ? .6 : 0)), T = Math.sqrt(2 * (ap - y0) / G) + Math.sqrt(2 * (ap - K.HY) / G);
-    let x1 = hx, z1 = 0;
-    if (!o.made) {                                                          // off the iron, or nothing at all
-      const bad = o.grade === 'vearly' || o.grade === 'vlate', far = o.brick ? .5 : bad ? this.r.r(.24, .5) : this.r.r(.19, .27), a = this.r.r(0, 6.283);
-      x1 += Math.cos(a) * far; z1 += Math.sin(a) * far; o.air = far > .44 && !o.brick;
-    }
-    const f = Math.atan2(-p.z, hx - p.x);
-    this.B = Object.assign({ k: 'shot', p: null, by: p, t: 0, T, x0: p.x + Math.cos(f) * .25, y0, z0: p.z + Math.sin(f) * .25, x1, z1, vy0: Math.sqrt(2 * G * (ap - y0)), x: p.x, y: y0, z: p.z, vx: 0, vy: 0, vz: 0, fire: p.fire > 0 }, o);
-  }
-  swat(p, wide = 0) {
-    for (const q of this.S[1 - p.t]) {
-      const d = hyp(q.x - p.x, q.z - p.z), blk = this.q(q, 'blk');
-      if (q.M.dome && this.hd(p) < 5.2 && !this.down(q)) return q;
-      if (q.st.k !== 'jump' || q.y < .1) continue;
-      const R = .9 + .5 * blk + q.M.blkR + wide; if (d > R) continue;
-      const hi = q.y + q.ht * 1.33 - p.y - p.ht * 1.28;
-      if (this.r.chance((.14 + .6 * blk + .08 * this.q(q, 'diq')) * (1 - .45 * d / R) * clamp(.62 + hi * .8, .12, 1.2) + (q.M.fly || q.M.blkR > 1 ? .3 : 0))) return q;
-    }
-    return null;
-  }
-  blocked(q, p) {
-    q.ss.blk++; this.charge(q, 22); this.heat(q, 15); this.douse(p); this.heat(p, -30);
-    const s = this.hoop(p.t) > 0 ? -1 : 1, hard = this.r.chance(.5);
-    this.B = { k: 'loose', p: null, x: p.x, y: p.y + p.ht * 1.25, z: p.z, vx: s * this.r.r(2, hard ? 9 : 5), vy: this.r.r(1, 4), vz: this.r.r(-4, 4), t: 0, last: p };
-    if (p.st.k === 'fin') { p.st.done = 1; p.vy = 0; }
-    this.e('block', { p: q, q: p, hard, dome: !!q.M.dome && q.st.k !== 'jump' });
-    if (q.M.dome && q.st.k === 'free') { this.set(q, 'jump', 1); p && (q.vy = 4); q.y = .02; }
-    if (this.has(q, 'fly')) this.charge(q, 0);
-  }
-
   /* ---------- layups and dunks ---------- */
   canFinish(p) {
     const d = this.hd(p), dk = this.q(p, 'dnk'), hx = this.hoop(p.t), to = ((hx - p.x) * p.vx - p.z * p.vz) / (d || 1), fly = p.M.fly;
@@ -607,12 +584,13 @@ class Sim {
     return null;
   }
   finish(p, kind, o = {}) {
+    if (kind !== 'oop' && !o.gb && !o.dud && this.breaker(p, 1, kind, o)) return;
     const hx = this.hoop(p.t), d = this.hd(p), a = Math.atan2(p.z, p.x - hx), fly = p.M.fly, s0 = p.M.size;
     let D = kind === 'oop' ? o.J : kind === 'bolt' ? .3 : clamp(.44 + .065 * d, .46, .8) + (fly ? .045 * d : 0);
     const reach = p.ht * 1.33 * s0, y1 = Math.max(.22, K.HY + (kind === 'lay' ? -.15 : .16) - reach), off = kind === 'lay' ? .62 : .44;
     const L = ['tomahawk', 'power', 'windmill', 'reverse', 'cradle', 'spin360'], dk = this.q(p, 'dnk');
     const style = kind === 'lay' ? 'lay' : fly ? 'soar' : kind === 'oop' ? this.r.pick(['tomahawk', 'power', 'reverse']) : this.has(p, 'big') ? 'power' : this.r.pick(L.slice(0, dk > .9 ? 6 : dk > .7 ? 4 : 2));
-    this.set(p, 'fin', D + .62, { kind, D, x0: p.x, z0: p.z, x1: hx + Math.cos(a) * off, z1: Math.sin(a) * off, y1, A: (kind === 'lay' ? .14 : .24 + .26 * this.q(p, 'ver')) + (fly ? .5 : 0), style, d0: d, val: o.val || (kind === 'bolt' || fly ? 1 : 1), half: o.half, by: o.by });
+    this.set(p, 'fin', D + .62, { kind, D, x0: p.x, z0: p.z, x1: hx + Math.cos(a) * off, z1: Math.sin(a) * off, y1, A: (kind === 'lay' ? .14 : (o.y0 > .2 ? .10 : .24) + (o.y0 > .2 ? .05 : .26) * this.q(p, 'ver')) + (fly ? .5 : 0), y0: o.y0 || 0, gb: o.gb, dud: o.dud, style, d0: d, val: o.val || (kind === 'bolt' || fly ? 1 : 1), half: o.half, by: o.by });
     p.vx = p.vz = 0; p.f = Math.atan2(-p.z, hx - p.x); p.stam = Math.max(0, p.stam - .04);
     this.e(kind === 'bolt' ? 'bolt' : 'takeoff', { p, kind, style, d });
     if (kind === 'bolt') for (const q of this.S[1 - p.t]) {
@@ -628,8 +606,8 @@ class Sim {
   tickFinish(p, dt) {
     const s = p.st, u = s.t / s.D;
     if (u < 1 && !s.done) {
-      p.x = lerp(s.x0, s.x1, u); p.z = lerp(s.z0, s.z1, u); p.y = Math.max(0, s.y1 * u + s.A * 4 * u * (1 - u));
-      if (s.kind !== 'oop' && !s.con && u > .66) { s.con = 1; this.rimFight(p); }
+      p.x = lerp(s.x0, s.x1, u); p.z = lerp(s.z0, s.z1, u); p.y = Math.max(0, lerp(s.y0 || 0, s.y1, u) + s.A * 4 * u * (1 - u));
+      if (s.kind !== 'oop' && !s.gb && !s.con && u > .66) { s.con = 1; this.rimFight(p); }
       if (s.kind === 'lay' && u > .84 && !s.done) this.layupGo(p);
       return;
     }
@@ -641,17 +619,17 @@ class Sim {
   }
   /* somebody meets him at the rim */
   rimFight(p) {
-    const s = p.st, hx = this.hoop(p.t), dk = s.kind !== 'lay', safe = p.M.nb || s.kind === 'bolt' || this.has(p, 'big') || this.has(p, 'quake') && dk;
+    const s = p.st, hx = this.hoop(p.t), dk = s.kind !== 'lay', safe = p.M.nb || s.kind === 'bolt' || this.has(p, 'big') || this.has(p, 'quake') && dk ? .2 : 1;     // some powers make it hard. None make it impossible
     const off = (dk ? .5 * this.q(p, 'dnk') : .3 * this.q(p, 'sho')) + .25 * this.q(p, 'str') + .25 * this.q(p, 'ver');
     s.c = 0;
     for (const q of this.S[1 - p.t]) {
       if (this.down(q)) continue;
       const d = Math.min(hyp(q.x - hx, q.z) * .8, hyp(q.x - p.x, q.z - p.z)), R = 1.2 + .45 * this.q(q, 'blk') + q.M.blkR, blk = this.q(q, 'blk');
       const up = q.st.k === 'jump' && q.y > .15;
-      if (!safe && q.M.dome) return this.blocked(q, p);
+      if (q.M.dome && this.r.chance(safe < 1 ? .5 : 1)) return this.blocked(q, p);
       if (d > R) continue;
       const def = .55 * blk + .2 * this.q(q, 'ver') + .25 * this.q(q, 'str');
-      if (up && !safe && this.r.chance(clamp((dk ? .24 : .4) + (def - off) * .95 + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .03, .85) * (1 - .35 * d / R))) return this.blocked(q, p);
+      if (up && this.r.chance(clamp((dk ? .24 : .4) + (def - off) * .95 + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .03, .85) * (1 - .35 * d / R) * safe)) return this.blocked(q, p);
       s.c = Math.max(s.c, (up ? .8 : .4) * (1 - d / R * .6));
       if (up && !s.foul && d < .9 && this.once(q, p, 'rf', 2)) s.foul = this.ref.see('shot', q, p, clamp(.24 + .35 * (1 - this.q(q, 'diq')) + this.r.r(0, .25)), true);
       if (dk && d < 1.15) s.post = q;
@@ -662,14 +640,14 @@ class Sim {
     if (!this.holds(p)) return;
     const v = .62 + .2 * this.q(p, 'sho') + .14 * this.q(p, 'oiq') - (s.c || 0) * .42;
     p.ss.fga++;
-    this.launch(p, { made: p.M.brick ? false : p.fire > 0 || this.r.chance(clamp(v, .12, .97)), grade: 'lay', val: 1, lay: 1, foul: s.foul, brick: p.M.brick });
+    this.launch(p, { gb: s.gb, made: s.gb ? true : p.M.brick || s.dud ? false : p.fire > 0 || this.r.chance(clamp(v, .12, .97)), grade: 'lay', val: 1, lay: 1, foul: s.foul, brick: p.M.brick || s.dud });
   }
   slam(p) {
     const s = p.st; if (!this.holds(p)) return;
     const v = 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * .3 * (1.2 - this.q(p, 'str'));
     p.ss.fga++; s.hang = .3; p.vy = 0;
-    if (p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || this.r.chance(v))) {
-      this.B = { k: 'loose', p: null, x: this.hoop(p.t), y: K.HY + .2, z: 0, vx: -dirOf(p.t) * this.r.r(2, 6), vy: this.r.r(3, 6), vz: this.r.r(-3, 3), t: 0, last: p };
+    if (!s.gb && (s.dud || p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || this.r.chance(v)))) {
+      this.B = { k: 'loose', p: null, x: this.hoop(p.t), y: K.HY + .34, z: 0, vx: -dirOf(p.t) * this.r.r(.4, 4.6), vy: this.r.r(2.4, 5.4), vz: this.r.r(-2.4, 2.4), t: 0, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 };
       this.e('clank', { p }); this.missed(p, s.foul); return;
     }
     p.ss.dnk++;
@@ -678,54 +656,10 @@ class Sim {
     if (this.has(p, 'quake')) { for (const q of this.S[1 - p.t]) { if (!q.M.root) this.knock(q, this.r.r(-1, 1), this.r.r(-1, 1), 1.6, 'fall', 3); q.ch = 0; this.douse(q); } this.e('quake', { p }); this.powerOff(p); }
     if (s.kind === 'bolt') this.powerOff(p);
     this.B = { k: 'net', p: null, by: p, t: 0, x: this.hoop(p.t), y: K.HY, z: 0, vx: 0, vy: -4, vz: 0 };
-    this.scored(p, s.val, s.kind === 'oop' ? 'oop' : 'dunk', s.foul, s.by);
+    this.scored(p, s.val, s.kind === 'oop' ? 'oop' : s.kind === 'put' ? 'put' : 'dunk', s.foul, s.by, { gb: s.gb });
   }
 
-  /* ---------- the ball ---------- */
-  ball(dt) {
-    const b = this.B; b.t += dt;
-    if (b.k === 'held') { const p = b.p; b.x = p.x + Math.cos(p.f) * .3; b.z = p.z + Math.sin(p.f) * .3; b.y = p.y + 1; return; }
-    if (b.k === 'pass') {
-      const s = clamp(b.t / b.T), q = b.to; b.x = lerp(b.x0, q.x, s); b.z = lerp(b.z0, q.z, s); b.y = lerp(b.y0, 1.35, s) + b.arc * 4 * s * (1 - s);
-      if (b.cut && s >= b.cut.u && !this.down(b.cut.o)) { this.e('picked', { p: b.cut.o }); return this.take(b.cut.o, b.by); }
-      if (s >= 1) {
-        if (this.down(q) || q.st.k === 'stone') { this.B = { k: 'loose', p: null, x: q.x, y: 1.2, z: q.z, vx: (q.x - b.x0) * .4, vy: 2, vz: (q.z - b.z0) * .4, t: 0, last: b.by }; return; }
-        q.from = b.by; q.fromT = this.t; this.gain(q, 'pass'); this.set(q, 'catch', .13); this.e('catch', { p: q });
-      }
-      return;
-    }
-    if (b.k === 'lob') return this.lobBall(b);
-    if (b.k === 'shot') {
-      const s = b.t / b.T; b.x = lerp(b.x0, b.x1, s); b.z = lerp(b.z0, b.z1, s); b.y = b.y0 + b.vy0 * b.t - K.G / 2 * b.t * b.t;
-      if (s >= 1) this.arrive(b);
-      return;
-    }
-    if (b.k === 'net') {
-      if (b.t < .22) { b.y -= dt * 4; return; }
-      b.k = 'fall'; b.vy = -2; b.vx = dirOf(b.by.t) * -.4; b.vz = .2;
-    }
-    /* loose, or dead after a basket */
-    const pull = b.k === 'loose' && this.ph === 'live' ? this.P.find(p => this.has(p, 'glass') && !this.down(p)) : null;
-    b.vy -= K.G * dt;
-    if (pull && b.t > .16) { const dx = pull.x - b.x, dz = pull.z - b.z, dy = pull.y + 1.6 - b.y, d = hyp(dx, dz, dy) || 1, v = 13; b.vx = lerp(b.vx, dx / d * v, .2); b.vz = lerp(b.vz, dz / d * v, .2); b.vy = lerp(b.vy, dy / d * v, .2); }
-    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-    if (b.y < .12) { b.y = .12; if (b.vy < -1) { this.e('floor', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -.68; b.vx *= .8; b.vz *= .8; } else { b.vy = 0; b.vx *= .985; b.vz *= .985; } }
-    if (Math.abs(b.x) > K.L + 1 && b.x * b.vx > 0) { b.vx *= -.55; this.e('fence', { x: b.x, z: b.z }); }
-    if (Math.abs(b.z) > K.W + .9 && b.z * b.vz > 0) { b.vz *= -.55; this.e('fence', { x: b.x, z: b.z }); }
-    if (b.k !== 'loose' || this.ph !== 'live') return;
-    let best = null, bv = 0;
-    for (const p of this.P) {
-      if (this.down(p) || p.st.k === 'stone' || p.st.k === 'fin' && !p.st.done || p === b.last && b.t < .4) continue;
-      const d = hyp(p.x - b.x, p.z - b.z), hi = p.y + p.ht * 1.32; if (b.t < .1 || d > .72 + p.M.reach * .3 || b.y > hi) continue;
-      const v = 1 - d + .3 * this.q(p, 'str') + .55 * this.q(p, 'ver') + (p.ht - 1.98) * 1.1 + (p.kg - 105) * .003 + this.r.r(0, .4); if (v > bv) { bv = v; best = p; }
-    }
-    if (best) {
-      const reb = b.reb && b.last;
-      if (reb) { best.ss.reb++; this.charge(best, best.t === b.last.t ? 12 : 8); }
-      this.gain(best, reb ? 'reb' : 'loose'); this.e('rebound', { p: best, reb, off: reb && best.t === b.last.t });
-      if (best.st.k === 'jump') { /* keeps the ball on the way down */ } else this.set(best, 'catch', .1);
-    } else if (b.t > 7) { const n = this.near(b.x, b.z, this.r.i(0, 1)).p; this.gain(n, 'loose'); }
-  }
+  /* ---------- a lob on its way ---------- */
   lobBall(b) {
     const s = clamp(b.t / b.T), q = b.to;
     if (b.por) { if (s < 1) { b.x = b.x0; b.z = b.z0; b.y = -9; } }
@@ -733,7 +667,7 @@ class Sim {
     if (b.t >= b.T - b.J && !b.jump) {
       b.jump = 1;
       const d = this.hd(q), r0 = q.oop ? q.oop.r0 : 2;
-      if (!this.down(q) && q.st.k !== 'stone' && d < r0 + 1.3) this.finish(q, 'oop', { J: b.J, val: b.val, half: b.half, by: b.by }); else b.bad = 1;
+      if (!this.down(q) && q.st.k !== 'stone' && d < r0 + 1.3) this.finish(q, 'oop', { J: b.J, val: b.val, half: b.half, by: b.by, gb: b.gb }); else b.bad = 1;
       q.oop = null;
       for (const o of this.S[1 - q.t]) if (o.id !== this.ctrl && o.st.k === 'free' && hyp(o.x - b.x1, o.z - b.z1) < 1.8 + o.M.blkR && this.r.chance(.15 + .6 * this.q(o, 'diq'))) o.ai.up = { p: q, at: this.t + this.r.r(0, .2) };
     }
@@ -741,11 +675,11 @@ class Sim {
     q.oop = null;
     if (!b.bad && q.st.k === 'fin' && q.st.kind === 'oop') {
       const perfect = b.tap !== null && Math.abs(b.tap) <= b.win;
-      for (const o of this.S[1 - q.t]) {
+      if (!b.gb) for (const o of this.S[1 - q.t]) {
         const d = hyp(o.x - b.x1, o.z - b.z1), R = 1.1 + .4 * this.q(o, 'blk') + o.M.blkR;
-        if ((o.st.k === 'jump' && o.y > .2 && d < R || o.M.dome) && !q.M.nb && !this.has(q, 'big') && this.r.chance(o.M.dome ? .9 : clamp(.12 + .5 * this.q(o, 'blk') - .3 * this.q(q, 'oop') - (perfect ? .1 : 0), .03, .6))) { b.x = b.x1; b.z = b.z1; return this.blocked(o, q); }
+        if ((o.st.k === 'jump' && o.y > .2 && d < R || o.M.dome) && this.r.chance(q.M.nb ? .08 : o.M.dome ? .9 : clamp(.12 + .5 * this.q(o, 'blk') - .3 * this.q(q, 'oop') - (perfect ? .1 : 0), .03, .6) * (b.up ? .45 : 1))) { b.x = b.x1; b.z = b.z1; return this.blocked(o, q); }
       }
-      let v = b.v; if (perfect || q.fire > 0 || q.M.fly) v = 1; else if (b.tap !== null) v -= .18; else if (q.t === this.user) v -= .08;
+      let v = b.v; if (b.gb || !b.dud && (perfect || q.fire > 0 || q.M.fly)) v = 1; else if (b.up) ; else if (b.tap !== null) v -= .18; else if (q.t === this.user) v -= .08;
       if (this.r.chance(v)) {
         this.B = { k: 'held', p: q, x: q.x, y: 3, z: q.z, vx: 0, vy: 0, vz: 0, t: 0, how: 'oop' }; q.st.perfect = perfect;
         if (b.por) this.e('portal', { p: b.by, q, up: 1 });
@@ -753,33 +687,16 @@ class Sim {
         return;
       }
     }
-    this.B = { k: 'loose', p: null, x: b.x1, y: 3.2, z: b.z1, vx: -dirOf(b.by.t) * this.r.r(1, 5), vy: this.r.r(1, 3.4), vz: this.r.r(-3, 3), t: 0, last: b.by, reb: 1 };
+    this.B = { k: 'loose', p: null, x: b.x1, y: 3.2, z: b.z1, vx: -dirOf(b.by.t) * this.r.r(1, 5), vy: this.r.r(1, 3.4), vz: this.r.r(-3, 3), t: 0, last: b.by, reb: 1, sid: this.sid = (this.sid || 0) + 1 };
     this.heat(b.by, -15); this.e('badlob', { p: b.by, q });
-  }
-  arrive(b) {
-    const p = b.by;
-    if (b.made) {
-      this.B = { k: 'net', p: null, by: p, t: 0, x: this.hoop(p.t), y: K.HY, z: 0, vx: 0, vy: 0, vz: 0 };
-      if (b.ft) { this.score[p.t] += 1; p.ss.pts += 1; this.e('score', { p, val: 1, ft: 1, how: 'ft', green: b.grade === 'green' }); return this.ftDone(true); }
-      return this.scored(p, b.val, b.lay ? 'lay' : 'jump', b.foul, null, b);
-    }
-    const a = Math.atan2(b.z1, b.x1 - this.hoop(p.t)), d = hyp(b.x1 - b.x0, b.z1 - b.z0), v = this.r.r(.8, 2.2) + d * .16;
-    this.B = b.air ? { k: 'loose', p: null, x: b.x1, y: b.y, z: b.z1, vx: (b.x1 - b.x0) / b.T * .6, vy: -4, vz: (b.z1 - b.z0) / b.T * .6, t: 0, last: p, reb: 1 }
-      : { k: 'loose', p: null, x: b.x1, y: K.HY + .12, z: b.z1, vx: Math.cos(a) * v, vy: this.r.r(2, 4.6), vz: Math.sin(a) * v, t: 0, last: p, reb: 1 };
-    this.e(b.air ? 'air' : b.brick ? 'brick' : 'rim', { p });
-    if (b.ft) return this.ftDone(false);
-    this.missed(p, b.foul);
-  }
-  missed(p, foul) {
-    this.heat(p, -34);
-    if (foul) this.ref.blow(foul, () => this.startFT(p, 1, () => 'live'));
   }
   scored(p, val, how, foul, by, b) {
     const t = p.t, half = val === 3;
+    if (!(b && b.gb) && this.wins(t, val)) { val = Math.max(0, this.to - 1 - this.score[t]); this.e('cap', { p }); }    // nothing wins it but a Gamebreaker
     this.score[t] += val; p.ss.pts += val; p.ss.fg++;
-    const pas = by || (p.from && p.from.t === t && p.from !== p && this.t - p.fromT < 3.6 ? p.from : null), green = b && b.grade === 'green';
-    this.charge(p, how === 'oop' ? 42 : how === 'dunk' ? 20 : half ? 34 : val === 2 ? 20 : 11);
-    this.heat(p, (how === 'oop' ? 46 : how === 'dunk' ? 38 : how === 'lay' ? 26 : 34) + (green ? 8 : 0) + (half ? 20 : 0));
+    const pas = by || (how !== 'put' && how !== 'tip' && p.from && p.from.t === t && p.from !== p && this.t - p.fromT < 3.6 ? p.from : null), green = b && b.grade === 'green';
+    this.charge(p, how === 'oop' ? 42 : how === 'put' ? 34 : how === 'dunk' ? 20 : half ? 34 : val === 2 ? 20 : 11);
+    this.heat(p, (how === 'oop' || how === 'put' ? 46 : how === 'dunk' ? 38 : how === 'lay' || how === 'tip' ? 26 : 34) + (green ? 8 : 0) + (half ? 20 : 0));
     if (pas) { pas.ss.ast++; this.charge(pas, how === 'oop' ? 42 : 13); if (how === 'oop') { pas.ss.oop++; p.ss.oop++; this.heat(pas, 30); } }
     if (how === 'oop') {                                                     // the whole team eats
       const deep = val === 2; if (deep) { this.charge(p, 22); this.charge(pas, 22); }
@@ -801,6 +718,7 @@ class Sim {
     this.e('turn', { t }); this.pickCtrl(true);
   }
   end(t) {
+    for (const p of this.P) p.gold = 0;
     this.ph = 'over'; this.pt = 0; this.win = t;
     for (const p of this.S[t]) if (p.st.k !== 'fin') this.set(p, 'cele', 99, { m: p.id % 6 });
     for (const p of this.S[1 - t]) if (p.st.k !== 'fin') this.set(p, 'sad', 99);

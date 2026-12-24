@@ -73,6 +73,12 @@ class Actor {
       case 'fake': { rate = 24; const q = bell(st.t / st.d); this.arms(both(.1, lerp(-.2, .34, q), .26, [.8, -.6, 0], [-.8, .1, .2], [-.1, .8, .5])); T[0] = -.13 + q * .1; ball = this.mid([0, lerp(-.18, .38, q), .3]); break; }
       case 'fin': rate = 30; frate = 24; ball = this.finish(o, st); break;
       case 'jump': { rate = 22; const r = o.vy > 0 ? 1 : clamp(1 - (o.vy + 1) / -6); this.arms(A.up); if (st.swoop) { T[3] = .5; this.armTo(HL, A.wide.L, .8); } else this.armTo(HL, hand(.3, .34, .16, [1, -.4, 0], [0, 0, 1], [.3, .9, .2]), o.reb ? 0 : .7); T[0] = 0; T[3] = .02; T[6] = -.06; T[9] = -.4; const h = Math.min(1, o.y * 2.2); this.legTo(FL, [.12, .10, -.16, .7, .1, .1, 1], h); this.legTo(FR, [-.11, .04, .02, .85, -.1, -.1, 1], h); if (o.y < .03 && st.t < .1) T[0] = -.2; if (o.holds) ball = this.mid([0, .62, .14]); break; }
+      case 'up': {                                                                       // calling for a lob, then up to get it
+        rate = 20; const q = clamp(st.t / st.g), z = Math.sin(st.t * 15) * .04;
+        if (st.t < st.g) { T[0] = -.27 * bell(q * .9 + .1); T[3] = .34 * q; T[6] = .10; T[9] = -.35; this.arms(A.ready); this.armTo(HR, hand(-.20 + z, .70, .10, [-1, 0, 0], [0, 0, 1], [0, 1, .1]), 1); this.armTo(HL, hand(.34, -.34, -.20, [.5, 0, -1], [-1, 0, .1], [.1, -1, -.2]), .8); }
+        else { this.arms(both(.17, .66, .12, [1, -.1, .1], [-.35, 0, 1], [0, 1, .1])); T[HR] += z; T[0] = .02; T[3] = .04; T[6] = -.12; T[9] = -.40; const h = Math.min(1, o.y * 3); this.legTo(FL, [.13, .30, .10, .7, .1, .1, 1], h); this.legTo(FR, [-.12, .10, -.30, 1.0, -.1, -.1, 1], h); }
+        break;
+      }
       case 'pass': { rate = 28; const q = st.t / st.d, a = wrap(st.a - o.f), d = [-Math.sin(a), Math.cos(a)], out = q < .3 ? q / .3 : 1 - clamp((q - .6) / .4) * .6; T[8] += clamp(-a, -.9, .9) * .6;
         if (st.m === 'behind') { this.armTo(HR, hand(lerp(-.3, .22, out), -.34, -.22, [-1, 0, -.4], [.3, 0, 1], [1, -.2, 0]), 1); T[10] = clamp(a, -1, 1) * -.2; }
         else if (st.m === 'lob' || st.m === 'over') { const y = lerp(.30, .72, out), z = lerp(-.05, .32, out); this.arms(both(.11, y, z, [1, -.1, .1], [-.7, 0, .6], [0, 1, .2])); T[0] = -.02 + .05 * out; T[6] = lerp(-.18, .12, out); }
@@ -164,7 +170,7 @@ class Actor {
       if (hang) { const z = Math.sin(land * 9) * .4; T[3] = -.10 - z * .4; this.legTo(FL, [.13, .24, .20 + z * .5, .6, .1, .2, 1], 1); this.legTo(FR, [-.13, .34, .06 + z * .5, .8, -.1, -.2, 1], 1); }
     }
     if (drop) { this.arms(A.wide); T[0] = 0; T[3] = .1; this.legTo(FL, [.18, .0, .06, .6, .1, .2, 1], 1); this.legTo(FR, [-.18, .0, -.02, .6, -.1, -.2, 1], 1); if (o.y < .08) T[0] = -.22; }
-    if (st.kind === 'oop' && !o.holds && !done) { if (u > .25) { R(-.14, .62, .10, [-1, 0, .1], [.4, 0, 1], [0, 1, 0]); Lf(hand(.14, .60, .12, [1, 0, .1], [-.4, 0, 1], [0, 1, 0])); } c = null; }
+    if ((st.kind === 'oop' || st.kind === 'put') && !o.holds && !done) { this.wantL = this.wantR = 0; if (u > .25 || st.y0 > .2) { R(-.14, .62, .10, [-1, 0, .1], [.4, 0, 1], [0, 1, 0]); Lf(hand(.14, .60, .12, [1, 0, .1], [-.4, 0, 1], [0, 1, 0])); } c = null; }
     return o.holds && !done ? c : null;
   }
   cheer(st, o) {

@@ -6,6 +6,7 @@ const { clamp, lerp, hyp } = BP.U, K = BP.K, M0 = { spd: 1, acc: 1, grn: 1, con:
 BP.mods = function (G) {
   const P = G.P;
   for (const p of P) { Object.assign(p.M, M0); p.ts = 1; if (p.st.k === 'stone') { p.M.root = 1; p.M.mass = 60; } if (p.st.k === 'pow') p.M.shield = 1; }
+  for (const p of P) if (p.gold) { p.M.root = 1; p.M.shield = 1; }                 // he hit the Gamebreaker: nobody moves him or strips him
   for (const p of P) {
     if (!p.on) continue;
     const M = p.M, us = G.S[p.t], them = G.S[1 - p.t];

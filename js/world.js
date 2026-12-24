@@ -121,7 +121,7 @@ BP.makeWorld = function (R, id, T, o = {}) {
     const L = End[s], steel = L.of('steel', mSteel), dark = L.of('dark', mDark), bx = s * (K.HX + .381), PX = K.L + 1.05; L.pipe(steel, [[s * PX, 0, 0], [s * PX, 2.9, 0], [s * (PX - .06), 3.35, 0], [s * (PX - .3), 3.62, 0], [s * (PX - .7), 3.7, 0], [bx + s * .12, 3.42, 0]], .092, C(BP.tone(T.a, -.35) ? '#3a3d42' : '#333'), 12); L.pipe(steel, [[s * (PX - .05), 2.6, 0], [bx + s * .12, 3.18, 0]], .045, grey, 8);
     const pad = L.of('pad', { mat: [.6, 0, 0, 1], cast: 1 }); L.box(pad, s * PX, .1, 0, .34, 1.9, .34, C(T.a));
     const bd = L.of('board', { tex: bt, mat: [.35, 0, 0, 1], cast: 1, two: 1 }); L.card(bd, [bx, 3.435, 0], [0, 0, s * .915], [0, .535, 0], [-s, 0, 0]); L.box(dark, bx + s * .035, 2.9, 0, .05, 1.07, 1.83, black);
-    const P = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU; P.push([s * K.HX + Math.cos(a) * .229, 3.05, Math.sin(a) * .229]); } const rim = L.of('rim', { mat: [.45, .2, 0, 1], cast: 1 }); L.pipe(rim, P, .0115, C('#c8421a'), 8); L.box(rim, s * (K.HX + .30), 2.97, 0, .15, .1, .16, C('#c8421a')); W.rims.push([s * K.HX, 3.05, 0]);
+    W.rims.push([s * K.HX, 3.05, 0]);
   }
   /* the cage */
   const fx = 17.2, fz = 10.3, fh = 4.2, mChain = { tex: R.texture(meshFence(), { an: 8 }), cut: .42, two: 1, mat: [.5, .6, 0, 1], cast: 0 };
@@ -160,6 +160,8 @@ BP.makeWorld = function (R, id, T, o = {}) {
 
   W.S = L.bake(R); for (const e of [-1, 1]) for (const s of End[e].bake(R)) { s.end = e; W.S.push(s); } for (const s of W.S) if (s.nt === null) s.nt = R.asphalt; W.court = { tex: R.texture(courtPaint(T, V), { clamp: 1, an: 8 }), paint: new Float32Array(V.paint.flatMap(h => lin(h))), m: R.mesh({ p: new Float32Array([-17, 0, -10.2, 17, 0, -10.2, -17, 0, 10.2, 17, 0, 10.2]), n: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), u: new Float32Array(8), c: new Uint8Array(16), i: new Uint16Array([0, 2, 1, 1, 2, 3]) }) };
   /* nets hang on their own so they can move */
+  /* the ring, loose from the board so it can give and spring back */
+  { const g = new Lot(), r = g.of('rim', { mat: [.45, .2, 0, 1], cast: 1 }), P = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU; P.push([Math.cos(a) * .229, 0, Math.sin(a) * .229]); } g.pipe(r, P, .0125, C('#e0481a'), 8); g.box(r, .30, -.08, 0, .15, .1, .16, C('#c8421a')); W.ring = g.bake(R)[0]; }
   { const g = new Lot(), n = g.of('n', {}), P = []; const seg = 24, rows = 6; for (let j = 0; j <= rows; j++) for (let i = 0; i <= seg; i++) { const a = i / seg * TAU, t = j / rows, q = lerp(.226, .125, t ** .7); n.p.push(Math.cos(a) * q, -t * .44, Math.sin(a) * q); n.n.push(Math.cos(a), .2, Math.sin(a)); n.u.push(i / seg, t); n.c.push(255, 255, 255, 0); } for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) { const a = j * (seg + 1) + i; n.i.push(a, a + 1, a + seg + 1, a + 1, a + seg + 2, a + seg + 1); } W.net = { m: g.bake(R)[0].m, tex: R.texture(net(), { an: 4 }), cut: .4, two: 1, mat: [.8, 0, 0, 1] }; }
   W.ball = { m: R.ball(24, 16), tex: R.texture(ballPic(), { an: 4 }), mat: [.62, 0, .5, 9] };
   /* light */
@@ -176,5 +178,5 @@ BP.makeFans = function (R) {
   BP.fanTex = R.photos(8, 3, 128, 256, (c, k) => { const a = A[c], st = k === 0 ? { k: 'pose', m: c % 3, t: 1 } : { k: 'cele', m: k === 1 ? [0, 1, 3, 1, 0, 3, 1, 0][c] : [1, 3, 0, 0, 1, 1, 3, 3][c], t: .3 + c * .2 }; for (let i = 0; i < 40; i++) a.update({ x: 0, y: 0, z: 0, f: Math.PI / 2, vx: 0, vz: 0, st, id: c }, 1 / 60); return { b: { m: a.m, tex: a.tex, nm: a.nm, bones: a.bones }, w: 1.25, h: 2.5 }; });
   for (const a of A) { R.free(a.m); R.gl.deleteTexture(a.tex); R.gl.deleteTexture(a.nm); }
 };
-BP.freeWorld = function (R, W) { if (!W) return; const gl = R.gl, T = new Set(); for (const s of [...W.S, ...(W.train || []), W.court, W.net, W.ball]) { R.free(s.m); if (s.tex) T.add(s.tex); } for (const c of W.crowds || []) R.free(c); T.add(W.env.sky); for (const t of T) gl.deleteTexture(t); };
+BP.freeWorld = function (R, W) { if (!W) return; const gl = R.gl, T = new Set(); for (const s of [...W.S, ...(W.train || []), W.court, W.net, W.ring, W.ball]) { R.free(s.m); if (s.tex) T.add(s.tex); } for (const c of W.crowds || []) R.free(c); T.add(W.env.sky); for (const t of T) gl.deleteTexture(t); };
 })(window.BP);
