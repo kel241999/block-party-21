@@ -3,7 +3,7 @@ const BP = require('./load'), N = +process.argv[2] || 60, mode = +process.argv[3
 const T = BP.TEAMS, sum = {}, add = (k, v = 1) => sum[k] = (sum[k] || 0) + v, win = {}, who = {}; let bad = 0, long = 0;
 const line = t => mode === 5 ? t.p : t.trio.map(i => t.p[i]);
 for (let g = 0; g < N; g++) {
-  const a = T[g % 6], b = T[(g + 1 + Math.floor(g / 6) % 5) % 6], ref = BP.REFS[g % 8];
+  const a = T[g % 6], b = T[(g + 1 + Math.floor(g / 6) % 5) % 6], ref = process.argv[4] ? BP.REFS[g % 8] : null;
   const G = new BP.Sim({ mode, line: [line(a), line(b)], user: -1, seed: 'g' + g, ref });
   let i = 0; for (; i < 60 * 60 * 25 && G.ph !== 'over'; i++) {
     G.step();

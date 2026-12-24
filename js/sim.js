@@ -151,7 +151,7 @@ class Sim {
       if (d < 2.6 && p.wx * h.vx + p.wz * h.vz > 0) { const k = .22 + .2 * this.q(p, 'diq'), v = hyp(h.vx, h.vz) || 1; p.wx = lerp(p.wx, h.vx / v, k); p.wz = lerp(p.wz, h.vz / v, k); }
     }
   }
-  steer(p) { const I = this.inp; p.wx = I.x; p.wz = I.z; p.run = I.m < .08 ? 0 : I.sprint ? 1 : lerp(.3, .68, clamp(I.m)); }
+  steer(p) { const I = this.inp; p.wx = I.x; p.wz = I.z; p.run = I.m < .08 ? 0 : I.sprint && p.stam > .03 ? 1.13 : lerp(.36, .87, clamp(I.m)); }
 
   /* ---------- one tick, a sixtieth of a second ---------- */
   step() {
@@ -159,8 +159,8 @@ class Sim {
     this.t += dt; this.pt += dt; this.since += dt; this.grace = Math.max(0, this.grace - dt);
     BP.mods(this);
     for (const p of this.P) this.tickMeters(p, dt);
-    if (this.ph === 'check' && this.pt > 1) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
-    else if (this.ph === 'dead' && this.pt > 1.25) this.inbound();
+    if (this.ph === 'check' && this.pt > .7) { this.ph = 'live'; this.pt = 0; this.e('live', {}); }
+    else if (this.ph === 'dead' && this.pt > .95) this.inbound();
     else if (this.ph === 'call' && this.pt > this.callT) { const f = this.after; this.after = null; f(); }
     else if (this.ph === 'ft') this.freeThrow(dt);
     const live = this.ph === 'live' || this.ph === 'dead';
@@ -181,7 +181,7 @@ class Sim {
       if (p.on) { p.on.t += dt; if (p.on.t >= p.on.d) this.powerOff(p); }
     }
     if (M.free) p.stam = Math.min(1, p.stam + dt * .4);
-    else p.stam = clamp(p.stam + dt * (s > this.top(p) * .8 && p.run > .9 ? -.085 * clamp(p.kg / 100, .8, 1.35) : .085));
+    else p.stam = clamp(p.stam + dt * (s > this.top(p) * .8 && p.run > .9 ? -(p.run > 1.05 ? .15 : .085) * clamp(p.kg / 100, .8, 1.35) : s < 1 ? .22 : .13));
     p.sc = Math.max(0, p.sc - dt); p.stuck = Math.max(0, p.stuck - dt * p.ts);
     p.comboT -= dt; if (p.comboT <= 0) p.combo = 0;
   }
@@ -216,6 +216,7 @@ class Sim {
     let tx = 0, tz = 0, a = (15 + 19 * this.q(p, 'acc')) * M.acc;
     if (s.k === 'free' || s.k === 'catch' || s.k === 'pass' || s.k === 'fake') {
       if (p.burst > 0) p.burst -= dt; let v = this.top(p) * p.run * (has ? .87 + .1 * this.q(p, 'drb') + (p.burst > 0 ? .2 : 0) : 1); if (has && p.burst > 0) a *= 1.6;
+      if (p.run > 1.05) a *= 1.3;                                               // turbo: quicker off the mark too
       if (s.k === 'pass' || s.k === 'catch') v *= .7; if (s.k === 'fake') v *= .25;
       if (p.stuck > 0) v *= .12;
       if (!has && this.poss !== p.t && b.k === 'held' && p.run > .9 && p.man === b.p?.id) v *= 1 + .05 * this.q(p, 'diq');   // locked in on his man

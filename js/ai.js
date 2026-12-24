@@ -7,7 +7,7 @@ const AI = BP.AI = {};
 function go(p, x, z, run = 1, stop = .3) {
   const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz);
   if (d < stop) { p.run = 0; p.wx = p.wz = 0; return d; }
-  p.wx = dx / d; p.wz = dz / d; p.run = Math.min(run, clamp(d / 1.1 + .12, 0, 1.1));
+  p.wx = dx / d; p.wz = dz / d; p.run = Math.min(run, clamp(d / 1.1 + .12, 0, 1.13));
   return d;
 }
 AI.think = function (G, p, dt, assist) {
@@ -36,7 +36,7 @@ function dead(G, p) {
     else if (p === g) go(p, hx + dirOf(t) * 3.6, p.z > 0 ? 2.4 : -2.4, .7, .5);
     else { const s = G.spot(t, 12 + p.i, (p.ai.spot || [0, 0])[1] * .8); go(p, s.x, s.z, .8, .6); }
   } else {                                                                   // get back
-    const m = G.P[p.man], hx = G.hoop(1 - t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), .8, .5);
+    const m = G.P[p.man], hx = G.hoop(1 - t); go(p, lerp(hx, 0, .55), clamp(m.z * .5, -4, 4), .95, .5);
   }
 }
 /* where a loose ball comes down */
@@ -85,7 +85,7 @@ function handle(G, p, dt) {
   if (p.st.k === 'pass') return;
   if (A.th <= 0) {
     const iq = G.q(p, 'oiq'); A.th = .15 + .2 * (1 - iq) + r.r(0, .12) + (G.cpu(p) ? [.2, .09, .03, 0][G.lv.sho] : 0);
-    const pat = clamp((A.hold - 1.2) / 10), road = lane(G, p), c = G.contest(p), fin = G.canFinish(p), val = valueAt(t, p.x, p.z);
+    const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), fin = G.canFinish(p), val = valueAt(t, p.x, p.z);
     let best = -1, act = null; const opt = (v, k, q) => { v += r.r(0, .16 * (1.35 - iq)); if (v > best) { best = v; act = { k, q }; } };
     opt(1.06 - pat * 1.05 + (back ? .5 : 0), 'hold');
     if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
@@ -124,12 +124,12 @@ function handle(G, p, dt) {
     A.plan = act.k === 'drive' ? { k: 'drive' } : A.plan && A.plan.k === 'probe' && r.chance(.7) ? A.plan : { k: 'probe', w: clamp(p.z * s + r.r(-2.6, 2.6), -4.6, 4.6), d: clamp(8.9 - pat * 1.6 + r.r(-.8, .7), 6, 9.8) };
   }
   const L = A.plan;
-  if (!L || back && L.k !== 'drive') { const q = G.spot(t, 8.9, clamp(p.z * s * .6, -3, 3)); go(p, q.x, q.z, G.since < 5 || dd < 2 ? .92 : .7, .4); return; }
+  if (!L || back && L.k !== 'drive') { const q = G.spot(t, 8.9, clamp(p.z * s * .6, -3, 3)); go(p, q.x, q.z, G.since < 5 || dd < 2 ? 1 : .85, .4); return; }
   if (L.k === 'drive') {
     let x = hx - s * .3, z = 0;
     if (dd < 2.1 && front > .25) { const side = (D.x - p.x) * -uz + (D.z - p.z) * ux > 0 ? -1 : 1; x = p.x + ux * 2 - uz * side * 1.7; z = p.z + uz * 2 + ux * side * 1.7; }   // around him
-    go(p, x, z, 1, .1);
-  } else { const q = G.spot(t, L.d, L.w); go(p, q.x, q.z, .55, .4); }
+    go(p, x, z, p.stam > .3 ? 1.1 : 1, .1);
+  } else { const q = G.spot(t, L.d, L.w); go(p, q.x, q.z, .72, .4); }
 }
 
 /* ---------- without the ball ---------- */
@@ -156,7 +156,7 @@ function offBall(G, p, dt) {
     G.cutAt = G.t + G.r.r(1.7, 3.6); const L = G.S[t].filter(q => q !== h && !q.ai.task && q.st.k === 'free' && G.hd(q) > 3.4);
     if (L.length) { const q = G.r.pick(L); if (G.r.chance(.35 + .5 * Math.max(q.n.dnk, q.n.oop))) q.ai.task = { k: 'cut', t: 0, w: q.z > 0 ? 1 : -1 }; }
   }
-  const S = A.spot || [6, 0], far = h.x * dirOf(t) < 0 && G.hd(h) > 15.5 ? .92 : .72;
+  const S = A.spot || [6, 0], far = h.x * dirOf(t) < 0 && G.hd(h) > 14.5 ? 1 : .8;
   /* drift away from the man guarding you, and give the ball room */
   let w = S[1], d = S[0]; const hw = h.z * dirOf(t);
   if (Math.abs(hw - w) < 2.6 && Math.abs(G.hd(h) - d) < 3 && G.B.p === h) w = clamp(w + (w > hw ? 1 : -1) * 1.7, -6.3, 6.3);
