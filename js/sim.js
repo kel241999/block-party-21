@@ -129,7 +129,7 @@ class Sim {
   /* over the line: play stops, everybody resets, and team t gets it checked up top */
   stop(t, why, wait) { if (this.ph !== 'live') return; this.ph = 'dead'; this.pt = 0; this.inb = t; this.why = why; this.deadT = wait; this.swept = 0; this.want = null; }
   isOut(x, z, m = .07) { return Math.abs(x) > K.L + m || Math.abs(z) > K.W + m; }
-  out(t, p) { if (this.ph !== 'live') return; this.e('out', { t, p }); if (this.B.k !== 'held') this.B.k = 'fall'; this.stop(t, 'out', 1); }
+  out(t, p) { if (this.ph !== 'live') return; if (p) p.lean = p.near = 0; this.e('out', { t, p }); if (this.B.k !== 'held') this.B.k = 'fall'; this.stop(t, 'out', 1); }
   put(p, x, z) { p.x = x; p.z = z; p.y = 0; p.vx = p.vz = p.vy = 0; p.wx = p.wz = p.run = 0; p.oop = null; p.stuck = 0; this.set(p, 'free', 0); }
 
   /* ---------- who the person is playing as ---------- */
@@ -265,6 +265,12 @@ class Sim {
       default: if (s.t >= s.d) this.set(p, 'free', 0);
     }
   }
+  /* the line pushes back on the man you're moving. Running along it or drifting into it keeps you in. Keep shoving straight at it and it gives. True while it holds */
+  edge(p, dt) {
+    const k = Math.min(1, p.run), z = Math.abs(p.z) > K.W - .75 && p.z * p.wz > 0 ? Math.abs(p.wz) * k : 0, x = Math.abs(p.x) > K.L - .75 && p.x * p.wx > 0 ? Math.abs(p.wx) * k : 0, on = Math.max(x, z);
+    p.side = z >= x ? 'z' : 'x'; p.near = clamp((Math.max(Math.abs(p.z) - K.W, Math.abs(p.x) - K.L) + .75) / .5) * (on > .15 ? 1 : .35);
+    p.lean = clamp((p.lean || 0) + (on > .8 && p.st.k === 'free' && p.near > .9 ? dt / .75 : -dt * 3)); return p.lean < 1;
+  }
   move(p, dt) {
     const s = p.st, M = p.M, b = this.B, has = this.holds(p);
     if (s.k === 'fin' || s.k === 'up') return;
@@ -288,9 +294,9 @@ class Sim {
       const dx = tx - p.vx, dz = tz - p.vz, d = hyp(dx, dz), m = a * dt * (tx * p.vx + tz * p.vz < 0 ? 1.5 : 1);
       if (d <= m) { p.vx = tx; p.vz = tz; } else { p.vx += dx / d * m; p.vz += dz / d * m; }
     }
-    const mine = has && p.id === this.ctrl, to = b.k === 'pass' && b.to === p, wall = this.ph === 'live' && (has && !mine || to && Math.abs(p.x) < K.L && Math.abs(p.z) < K.W);                    // the computer knows where the line is
+    const mine = has && p.id === this.ctrl, to = b.k === 'pass' && b.to === p, field = mine && this.ph === 'live' && !this.isOut(p.x, p.z, 0) && s.k !== 'stum' && s.k !== 'shoved' && s.k !== 'fall' && this.edge(p, dt), wall = this.ph === 'live' && (has && !mine || field || to && Math.abs(p.x) < K.L && Math.abs(p.z) < K.W);                    // the computer knows where the line is
     if (mine && s.k === 'free') { if (Math.abs(p.z) > K.W - .4 && p.z * p.vz > 0 && Math.abs(p.wz) < .72) p.vz *= .4; if (Math.abs(p.x) > K.L - .4 && p.x * p.vx > 0 && Math.abs(p.wx) < .72) p.vx *= .4; }   // running along it, you stay in. Push at it and you're out
-    p.x = clamp(p.x + p.vx * dt, -K.L - (wall ? -.2 : .75), K.L + (wall ? -.2 : .75)); p.z = clamp(p.z + p.vz * dt, -K.W - (wall ? -.2 : .9), K.W + (wall ? -.2 : .9));
+    p.x = clamp(p.x + p.vx * dt, -K.L - (wall ? -.2 : .75), K.L + (wall ? -.2 : .75)); p.z = clamp(p.z + p.vz * dt, -K.W - (wall ? -.2 : .9), K.W + (wall ? -.2 : .9)); if (field) { if (Math.abs(p.x) >= K.L - .21 && p.x * p.vx > 0) p.vx = 0; if (Math.abs(p.z) >= K.W - .21 && p.z * p.vz > 0) p.vz = 0; }
     if (mine && this.ph === 'live' && p.y < .03 && this.isOut(p.x, p.z)) return this.out(1 - p.t, p);
     /* which way he faces */
     let f = p.f; const v = hyp(p.vx, p.vz);
@@ -495,8 +501,8 @@ class Sim {
   }
   jump(p) {
     if (p.st.k !== 'free' && p.st.k !== 'steal' || p.y > 0) return;
-    const jh = (.4 + .52 * this.q(p, 'ver')) * p.M.jump, b = this.B, mine = p.id === this.ctrl, s = this.set(p, 'jump', 1.4);
-    if (mine && b.k === 'shot' && !b.gb && !b.hit && b.by.t !== p.t && b.t < .11 + .08 * clamp(BP.tall(p)) && hyp(b.by.x - p.x, b.by.z - p.z) < 1.5 + .7 * Math.max(0, BP.tall(p)) && this.r.chance(.45 + .45 * this.q(p, 'blk') + .2 * BP.tall(p))) { p.vy = Math.sqrt(2 * K.G * jh); p.y = .12; s.had = b.sid; this.e('jump', { p }); return this.blocked(p, b.by, b); }
+    const jh = (.4 + .52 * this.q(p, 'ver')) * p.M.jump, b = this.B, mine = p.id === this.ctrl, s = this.set(p, 'jump', 1.4), sh = b.k === 'held' ? b.p : b.k === 'shot' ? b.by : null; if (sh && sh.t !== p.t) { s.bk = this.back(p, sh); s.on = sh.id; }
+    if (mine && b.k === 'shot' && !b.gb && !b.hit && b.by.t !== p.t && b.t < .11 + .08 * clamp(BP.tall(p)) && hyp(b.by.x - p.x, b.by.z - p.z) < 1.5 + .7 * Math.max(0, BP.tall(p)) && this.r.chance((.45 + .45 * this.q(p, 'blk') + .2 * BP.tall(p)) * this.back(p, b.by))) { p.vy = Math.sqrt(2 * K.G * jh); p.y = .12; s.had = b.sid; this.e('jump', { p }); return this.blocked(p, b.by, b); }
     p.vy = Math.sqrt(2 * K.G * jh); p.vx *= .75; p.vz *= .75; p.stam = Math.max(0, p.stam - .035);
     if (p.M.fly) {
       const T = b.k === 'held' ? b.p : b.k === 'shot' || b.k === 'lob' ? { x: lerp(b.x, b.x1, .3), z: lerp(b.z, b.z1, .3) } : b;
@@ -633,7 +639,7 @@ class Sim {
     if (b.t >= b.T - b.J && !b.jump) {
       b.jump = 1;
       const d = this.hd(q), r0 = q.oop ? q.oop.r0 : 2;
-      if (!this.down(q) && q.st.k !== 'stone' && d < r0 + 1.3) this.finish(q, 'oop', { J: b.J, val: b.val, half: b.half, by: b.by, gb: b.gb }); else b.bad = 1;
+      if (b.gb || !this.down(q) && q.st.k !== 'stone' && d < r0 + 1.3) this.finish(q, 'oop', { J: b.J, val: b.val, half: b.half, by: b.by, gb: b.gb }); else b.bad = 1;
       q.oop = null;
       for (const o of this.S[1 - q.t]) if (o.id !== this.ctrl && o.st.k === 'free' && hyp(o.x - b.x1, o.z - b.z1) < 1.8 + o.M.blkR && this.r.chance(.15 + .6 * this.q(o, 'diq'))) o.ai.up = { p: q, at: this.t + this.r.r(0, .2) };
     }
@@ -653,6 +659,7 @@ class Sim {
         return;
       }
     }
+    if (b.gb) { this.B = { k: 'net', p: null, x: this.hoop(q.t), y: 3, z: 0, vx: 0, vy: -1, vz: 0, t: 0, by: q, gb: 1 }; return this.scored(q, b.val, 'oop', null, b.by, { gb: 1 }); }                         // he hit his Gamebreaker: it counts, whatever happened to the man up there
     this.B = { k: 'loose', p: null, x: b.x1, y: 3.2, z: b.z1, vx: -dirOf(b.by.t) * this.r.r(1, 5), vy: this.r.r(1, 3.4), vz: this.r.r(-3, 3), t: 0, last: b.by, reb: 1, sid: this.sid = (this.sid || 0) + 1 };
     this.heat(b.by, -15); this.e('badlob', { p: b.by, q });
   }

@@ -170,7 +170,7 @@ S.rimFight = function (p) {
     const d = Math.min(hyp(q.x - hx, q.z) * .8, hyp(q.x - p.x, q.z - p.z)), R = 1.25 + .5 * this.q(q, 'blk') + .6 * Math.max(0, BP.tall(q)) + q.M.blkR, blk = this.q(q, 'blk'), up = q.st.k === 'jump' && q.y > .15;
     if (d > R) continue;
     const h = BP.tall(q), def = .55 * blk + .2 * this.q(q, 'ver') + .25 * this.q(q, 'str') + .4 * h;
-    if (up && this.r.chance(clamp((dk ? .33 : .32) + (def - off) * .95 + (q.id === this.ctrl ? .08 : 0) + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .05, .93) * (1 - .3 * d / R) * safe * (s.stand ? 1.2 : 1) * this.bk(q))) return this.blocked(q, p);
+    if (up && this.r.chance(clamp((dk ? .33 : .32) + (def - off) * .95 + (q.id === this.ctrl ? .08 : 0) + (q.M.fly ? .3 : 0) - (p.fire > 0 ? .08 : 0), .05, .93) * (1 - .3 * d / R) * safe * (s.stand ? 1.2 : 1) * this.bk(q) * this.back(q, p))) return this.blocked(q, p);
     s.c = Math.max(s.c, (up ? .8 : .4) * (1 - d / R * .6));
     if (up && !s.foul && d < .9 && this.once(q, p, 'rf', 2)) s.foul = this.ref.see('shot', q, p, clamp(.24 + .35 * (1 - this.q(q, 'diq')) + this.r.r(0, .25)), true);
     if (dk && s.style !== 'stretch' && d < 1.15) s.post = q;
