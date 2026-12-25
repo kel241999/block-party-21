@@ -65,8 +65,13 @@ S.picks = function (p) {
   const R = 1.25 + 1.9 * dk + (to > 3 ? .3 + 1.15 * dk * ver : 0) + M.dnkR, high = upTo(this, p) > K.HY + .2 && (dk > .27 || M.tall);
   if (high && d <= R && (coming || d < 1.6)) {
     const wall = q ? clamp(1.5 - bd * .55) * (.55 + .45 * this.q(q, 'blk') + .5 * Math.max(0, BP.tall(q)) - .4 * this.push(p, q)) : 0, nerve = dk * .62 + ver * .16 + clamp(to / 7) * .3 + (turbo ? .12 : -.18) + (big && d < 2 ? .16 : 0) - (ang > 1.2 ? .14 : 0);
-    if (strong || (turbo || big && d < 2.1) && nerve - wall * .8 > (d < 1.6 && big ? .30 : .42)) return dunk(null);
+    if (strong || (turbo || big && d < 2.1) && nerve - wall * (me && turbo ? .45 : .8) > (d < 1.6 && big ? .30 : .42)) return dunk(null);
+    if (me && !turbo && !q && dk > .55 && to > 3.4 && in_ > .5) return dunk(null);                                         // nobody home and he can fly: no need to hold Turbo
   }
+  /* pressed a step or two early at full speed: he keeps coming and goes up when he gets there */
+  if (high && me && turbo && dk > .45 && d > R && d < R + 2.3 && to > 3 && in_ > .6 && !(q && bd < 1.5 && clamp(1.5 - bd * .55) * (.55 + .45 * this.q(q, 'blk') + .5 * Math.max(0, BP.tall(q)) - .4 * this.push(p, q)) > .9)) return Object.assign(dunk(null), { run: Math.min(3.1, R * .86) });
+  /* nobody in the way: take it all the way in instead of throwing it up from out here */
+  if (me && !q && d >= 3.3 && d < 4.9 && to > 2 && in_ > .5) return Object.assign(lay(to > 3.6 ? 'roll' : 'lay'), { run: 2.4 });
   /* laying it in */
   if (d < 1.6 || coming && d < 3.3) {
     if (q && bd < 1.9 && d > 1.9 && big && p.n.drb < .7) return shot('hk');
@@ -81,7 +86,7 @@ S.picks = function (p) {
 S.canFinish = function (p) { const k = this.pickShot(p).k; return k === 'shot' ? null : k; };
 S.shootKey = function (p) {
   if (this.has(p, 'bolt') && this.hd(p) < 13) return this.finish(p, 'bolt'); const w = this.pickShot(p);
-  if (w.k === 'shot') return this.startShot(p, w.ty ? { ty: w.ty, dir: [w.x || 0, w.z || 0] } : {}); this.finish(p, w.k, { s: w.s, stand: w.stand });
+  if (w.k === 'shot') return this.startShot(p, w.ty ? { ty: w.ty, dir: [w.x || 0, w.z || 0] } : {}); this.finish(p, w.k, { s: w.s, stand: w.stand, run: w.run });
 };
 /* how good he is at each of them */
 S.touch = function (p, ty, d) {
@@ -101,9 +106,9 @@ S.pickDunk = function (p, air, base, open, two) {
 S.finish = function (p, kind, o = {}) {
   if (kind !== 'oop' && !o.gb && !o.dud && this.breaker(p, 1, kind, o)) return;
   const s = dirOf(p.t), hx = this.hoop(p.t), d = this.hd(p), M = p.M, v0 = hyp(p.vx, p.vz), lay = kind === 'lay', oop = kind === 'oop', flying = M.fly && !lay, long = o.s === 'stretch' && M.long, reach = p.ht * 1.33 * M.size + M.leg;
-  const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, walk = o.stand && d > 2.1 ? .10 + .13 * (d - 1.6) : 0, two = !walk && (to < 2.6 || M.size > 1.2), low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
-  const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying || M.mag && o.s === 'soar' ? .1 : under ? .27 : walk ? walk + .2 : o.stand ? .28 : two ? .20 : .15;       // the gather
-  const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * d, .42, .67) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
+  const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, walk = o.run && d > o.run ? clamp((d - o.run) / Math.max(5.6, v0), .08, .5) : o.stand && d > 2.1 ? .10 + .13 * (d - 1.6) : 0, two = !walk && (to < 2.6 || M.size > 1.2), low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
+  const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying || M.mag && o.s === 'soar' ? .1 : under ? .27 : o.run && walk ? walk + .06 : walk ? walk + .2 : o.stand ? .28 : two ? .20 : .15;       // the gather
+  const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * (o.run && walk ? o.run : d), .42, .67) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
   const open = !this.S[1 - p.t].some(q => !this.down(q) && (hyp(q.x - p.x, q.z - p.z) < 1.5 || hyp(q.x - hx, q.z) < 1.3));
   let st = o.s; if (o.euro) st = 'euro'; else if (lay) st = back ? 'rev' : st || 'lay'; else if (kind === 'bolt') st = this.r.pick(['tomahawk', 'power', 'windmill']); else if (flying) st = 'soar'; else if (long) st = 'stretch';
   else if (M.mag && o.s === 'soar') st = 'soar'; else if (o.stand) st = this.r.pick(['power', 'power', 'one']);
@@ -116,7 +121,7 @@ S.finish = function (p, kind, o = {}) {
     walk, stand: o.stand ? 1 : 0, f0: p.f, f1: turn ? a : Math.atan2(-z1, hx - x1), two: two ? 1 : 0, both: B && B.two ? 1 : 0, hang: B ? B.hang * (p.kg > 118 ? 1.25 : 1) : 0, pts: B ? B.pts : 0, lh: (Math.abs(p.z) > .45 ? p.z * s < 0 : p.hand < 0) ? 1 : 0, gb: o.gb, dud: o.dud, d0: d, val: o.val || 1, half: o.half, by: o.by, euro: o.euro });
   if (o.euro) { q.D = .72 + .035 * d; q.g = q.D * .46; q.F = q.D - q.g; q.d = q.D + .62; }
   if (!long) {                                                                                     // a push off the floor that ends up going exactly where the jump needs to go
-    const k = q.g / (2 * q.F), vm = 7.6 / Math.max(7.6, v0); q.vx *= vm; q.vz *= vm; q.tx = (q.x0 + q.g / 2 * q.vx + k * x1) / (1 + k); q.tz = (q.z0 + q.g / 2 * q.vz + k * z1) / (1 + k); if (walk) { q.tx = hx - ux * 1.3; q.tz = -uz * 1.3; }                          // a stride or two first, on the floor
+    const k = q.g / (2 * q.F), vm = 7.6 / Math.max(7.6, v0); q.vx *= vm; q.vz *= vm; q.tx = (q.x0 + q.g / 2 * q.vx + k * x1) / (1 + k); q.tz = (q.z0 + q.g / 2 * q.vz + k * z1) / (1 + k); if (walk) { const r = o.run || 1.3; q.tx = hx - ux * r; q.tz = -uz * r; }                          // a stride or two first, on the floor
     q.ax = (x1 - q.tx) / q.F; q.az = (z1 - q.tz) / q.F;
   }
   p.vx = p.vz = p.vy = 0; p.stam = Math.max(0, p.stam - .04); this.e(kind === 'bolt' ? 'bolt' : 'takeoff', { p, kind, style: st, d, pts: q.pts });

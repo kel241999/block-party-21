@@ -93,7 +93,7 @@ const erf = x => { const t = 1 / (1 + .3275911 * x), y = 1 - (((((1.061405429 * 
 function odds(G, p, c, x = p.x, z = p.z) {
   const d = hyp(x - G.hoop(p.t), z), S = G.skill(p, d), M = p.M, val = valueAt(p.t, x, z);
   const g = clamp(BP.GREEN(S) * (1 - BP.CON * c * M.con) * M.grn * (val > 1 ? M.arc : M.mid) * (p.fire > 0 ? 1.6 : 1), .0085, .14), pg = erf(g / (.058 * Math.SQRT2));
-  if (p.fire > 0) return .97; if (M.brick) return pg;
+  if (p.fire > 0) return G.cpu(p) ? clamp([.58, .70, .84, .97][G.lv.sho] - Math.max(0, d - 8) * .05 - .3 * c, .15, .97) : .97; if (M.brick) return pg;
   return pg + (1 - pg) * (.03 + .29 * S * (1 - .75 * c));
 }
 AI.odds = odds;
