@@ -85,7 +85,7 @@ const POOL = Object.keys(B).filter(k => B[k].fit), EV = {}; for (const k in B) {
 BP.badgeCol = (id, c) => B[id].c || BP.POWERS[id].col;
 /* his own, then the two that suit him best. If it goes off for the same thing as one he has, he gets something else first */
 const HAS = new Map(); BP.badgesOf = c => {
-  if (!c.r) return []; if (HAS.has(c)) return HAS.get(c); const r = {}; BP.KEYS.forEach((k, i) => r[k] = c.r[i]); const L = [c.pw], first = id => B[id].evs[0] + (/dish/.test(B[id].pop) ? 'd' : '');
+  if (!c.r) return []; if (HAS.has(c)) return HAS.get(c); const r = {}; BP.KEYS.forEach((k, i) => r[k] = c.r[i]); const L = [c.pw0 || c.pw], first = id => B[id].evs[0] + (/dish/.test(B[id].pop) ? 'd' : '');
   const S = POOL.map(k => [k, B[k].fit(r, c)]).sort((a, b) => b[1] - a[1]); for (let i = 0; i < 2; i++) { const s = S.filter(([k]) => !L.includes(k)).map(([k, v]) => [k, v - (L.some(x => first(x) === first(k)) ? 6 : 0)]).sort((a, b) => b[1] - a[1])[0]; L.push(s[0]); }
   HAS.set(c, L); return L;
 };

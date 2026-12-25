@@ -107,6 +107,11 @@ function handle(G, p, dt) {
   const N = G.near(p.x, p.z, 1 - t), D = N.p, dd = N.d, ux = (hx - p.x) / d, uz = -p.z / d;
   const front = ((D.x - p.x) * ux + (D.z - p.z) * uz) / (dd || 1), back = p.x * s < .3, id = p.on && p.on.id;
   if (p.st.k === 'pass') return;
+  if (G.need) {                                                                // one on one: it has to go back behind the arc before anybody can score
+    const z = clamp(p.z * 1.15, -5.2, 5.2), x = hx - s * Math.sqrt(66 - z * z), a = Math.hypot(x - p.x, z - p.z) || 1, fr = ((D.x - p.x) * (x - p.x) + (D.z - p.z) * (z - p.z)) / a / (dd || 1);
+    if (A.th <= 0 && dd < 1.7 && fr > .3 && p.stam > .2) { A.th = .5; const side = Math.abs(p.z) > K.W - 2 ? -Math.sign(p.z) : r.chance(.5) ? 1 : -1; return G.trick(p, 0, side, 1, r.chance(.4) ? 'spin' : 'cross'); }
+    go(p, x, z, p.stam > .25 ? 1.1 : 1, .1); return;
+  }
   if (A.th <= 0) {
     const iq = G.q(p, 'oiq'); A.th = .15 + .2 * (1 - iq) + r.r(0, .12) + (G.cpu(p) ? [.2, .09, .03, 0][G.lv.sho] : 0);
     const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), W = G.pickShot(p), fin = W.k === 'shot' ? null : W.k, val = valueAt(t, p.x, p.z);

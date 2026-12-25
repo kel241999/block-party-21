@@ -7,7 +7,8 @@ const { clamp, lerp, hyp, wrap, span, Rng } = BP.U;
 /* An NBA floor in metres: 94 by 50 feet, arc at 23'9" and 22' in the corners, rim centre 5'3" in from the baseline */
 const K = BP.K = { L: 14.325, W: 7.62, HX: 12.725, HY: 3.05, RIM: .229, ARC: 7.24, COR: 6.706, KEY: 2.438, FT: 5.791, DT: 1 / 60, TO: 21, G: 14 };
 const KEYS = BP.KEYS = BP.RATE.map(r => r[0]);
-const dirOf = BP.dirOf = t => t ? -1 : 1, FLY = { jump: 1, shoot: 1, fin: 1, up: 1, fall: 1, shoved: 1, stum: 1 };       // the ones that work out their own height
+/* one on one is half court: both of them shoot at the +x hoop */
+const dirOf = BP.dirOf = t => t && !BP.half ? -1 : 1, FLY = { jump: 1, shoot: 1, fin: 1, up: 1, fall: 1, shoved: 1, stum: 1 };       // the ones that work out their own height
 /* 1 inside the arc, 2 behind it, 3 from past half court */
 const valueAt = BP.valueAt = (t, x, z) => {
   const s = dirOf(t);
@@ -17,9 +18,12 @@ const valueAt = BP.valueAt = (t, x, z) => {
 /* Seconds of green on each side of perfect, before anything else gets a say. The rating is everything: a 99 gets five times what a 30 does. CON: how much of it a hand in his face takes away */
 const GREEN = BP.GREEN = S => .0065 + .031 * Math.pow(Math.max(0, S), 1.5), CON = BP.CON = .74;
 
+/* powers that need teammates turn into something a man can use by himself when it's one on one */
+const SOLO = BP.SOLO = { stone: 'flam', dazzle: 'cross', six: 'beat', portal: 'blink', pop: 'tall', brk: 'hill' };
+
 class Sim {
   constructor(o) {
-    this.o = o; this.mode = o.mode; this.to = o.to || K.TO; this.lv = Object.assign({ win: 1, sho: 1, def: 1, pow: 1 }, o.lv);
+    this.o = o; this.mode = o.mode; BP.half = o.mode === 1; this.to = o.to || (o.mode === 1 ? 11 : K.TO); this.cost = this.to < 21 ? 3 : 5; this.need = 0; this.lv = Object.assign({ win: 1, sho: 1, def: 1, pow: 1 }, o.lv);
     this.r = new Rng(o.seed ?? 'run'); this.user = o.user ?? 0;            // -1: computers play both sides
     this.t = 0; this.ph = 'check'; this.pt = 0; this.score = [0, 0]; this.ev = []; this.P = [];
     this.poss = 0; this.since = 0; this.ctrl = -1; this.idle = 0; this.inp = { x: 0, z: 0, m: 0, sprint: false };
@@ -34,6 +38,7 @@ class Sim {
     this.checkBall(o.first ?? this.r.i(0, 1));
   }
   mk(c, t, i) {
+    if (this.mode === 1 && SOLO[c.pw]) c = Object.assign({}, c, { pw: SOLO[c.pw], pw0: c.pw });
     const ht = BP.metres(c.ht), n = {};
     KEYS.forEach((k, j) => n[k] = clamp((c.r[j] - 25) / 74));
     return { id: this.P.length, t, i, c, n, ht, kg: c.lb * .4536, rad: .3 + .13 * (c.look.bulk ?? .4), x: 0, z: 0, y: 0, vx: 0, vz: 0, vy: 0, f: 0, hand: 1,
@@ -73,21 +78,21 @@ class Sim {
   /* ---------- starting and stopping ---------- */
   spots(t) {
     /* where the offense spreads out: [distance from the rim, side to side] */
-    return this.mode === 3 ? { h: [9.7, 0], o: [[5.9, -5.5], [5, 5.9], [1.8, -2.8]] } : { h: [9.9, 0], o: [[6.6, -5.4], [6.6, 5.4], [.9, -7.1], [.9, 7.1], [2, 2.9]] };
+    return this.mode === 1 ? { h: [8.9, 0], o: [] } : this.mode === 3 ? { h: [9.7, 0], o: [[5.9, -5.5], [5, 5.9], [1.8, -2.8]] } : { h: [9.9, 0], o: [[6.6, -5.4], [6.6, 5.4], [.9, -7.1], [.9, 7.1], [2, 2.9]] };
   }
   setSpots(t, h) {
     const S = this.spots(t), side = this.r.chance(.5) ? 1 : -1, big = p => p.n.str + p.n.dnk * .6 - p.n.sho * 1.5;
     const list = this.S[t].filter(p => p !== h).sort((a, b) => big(a) - big(b));                // shooters outside, bigs inside
-    const use = this.mode === 3 ? (big(list[1]) > .35 ? [0, 2] : [0, 1]) : big(list[3]) > .35 ? [0, 1, 2, 4] : [0, 1, 2, 3];
+    const use = this.mode === 1 ? [] : this.mode === 3 ? (big(list[1]) > .35 ? [0, 2] : [0, 1]) : big(list[3]) > .35 ? [0, 1, 2, 4] : [0, 1, 2, 3];
     list.forEach((p, i) => { const o = S.o[use[i]]; p.ai.spot = [o[0], o[1] * side]; p.ai.task = null; });
     h.ai.spot = S.h; this.callAt[t] = this.t + (this.r.chance(t === this.user ? .3 : .2) ? this.r.r(1.1, 3) : this.r.r(8, 14));       // now and then somebody goes up asking for a lob
   }
   handler(t) { return this.S[t].slice().sort((a, b) => b.n.drb + b.n.pas - a.n.drb - a.n.pas)[0]; }
   checkBall(t, h) {
     h = h || this.handler(t);
-    this.poss = t; this.since = 0; this.ph = 'check'; this.pt = 0; this.grace = 1; this.gave = 0; this.want = null;
+    this.poss = t; this.since = 0; this.ph = 'check'; this.pt = 0; this.grace = 1; this.gave = 0; this.want = null; this.need = 0;
     this.setSpots(t, h);
-    for (const p of this.S[t]) { const s = this.spot(t, p.ai.spot[0], p.ai.spot[1]); this.put(p, s.x, s.z); p.f = t ? Math.PI : 0; }
+    for (const p of this.S[t]) { const s = this.spot(t, p.ai.spot[0], p.ai.spot[1]); this.put(p, s.x, s.z); p.f = dirOf(t) < 0 ? Math.PI : 0; }
     for (const p of this.S[1 - t]) {
       const m = this.P[p.man], hx = this.hoop(t), d = hyp(hx - m.x, m.z) || 1, g = Math.min(m === h ? 1.7 : 1.3, d * .6);
       this.put(p, m.x + (hx - m.x) / d * g, m.z - m.z / d * g); p.f = Math.atan2(m.z - p.z, m.x - p.x);
@@ -104,6 +109,7 @@ class Sim {
   }
   /* after a basket: whoever's closest grabs it out of the net, steps behind the baseline and throws it in, like the pros */
   takeOut(t) {
+    if (this.mode === 1) { this.ph = 'dead'; this.pt = 0; this.inb = t; this.why = 'made'; this.deadT = 1.5; this.swept = 0; this.want = null; return; }          // one on one: whoever got scored on gets it, checked up top
     const hx = this.hoop(1 - t), up = this.S[t].filter(p => !this.down(p)), g = up.includes(this.handler(t)) ? this.handler(t) : up[0] || this.S[t][0];
     const n = this.S[t].filter(p => p !== g).sort((a, b) => hyp(a.x - hx, a.z) + (this.down(a) ? 9 : 0) - hyp(b.x - hx, b.z) - (this.down(b) ? 9 : 0))[0];
     this.ph = 'dead'; this.pt = 0; this.why = 'score'; this.inb = t; this.want = null; this.io = { n, g, near: g, got: 0, at: 0, me: this.user === t, x: Math.sign(hx) * (K.L + .42), z: n.z < 0 ? -1.5 : 1.5 };
@@ -155,6 +161,7 @@ class Sim {
     if (this.ph === 'ft') { if (k === 'shoot' && this.ft && this.ft.p === p && p.st.k === 'free' && this.pt > .5) { this.startShot(p, { ft: 1 }); } return; }
     if (this.ph === 'dead' && (k === 'pass' || k === 'lob')) return this.throwIn();
     if (this.ph !== 'live') return;
+    if (this.mode === 1 && this.poss === p.t && b.k !== 'loose' && b.k !== 'shot') { if (k === 'shoot' && this.need && this.holds(p)) return void this.e('takeback', { p, no: 1 }); if (k === 'pass' || k === 'lob' || k === 'screen') return; }
     if (this.poss === p.t && b.k !== 'loose' && b.k !== 'shot') {
       if (b.k === 'lob' && b.to === p) { if (k === 'shoot' || k === 'lob') this.tap(b); return; }
       if (!this.ready(p, k)) { if (this.holds(p) || b.k === 'pass' && b.to === p) p.buf = { k, o, t: this.t }; return; }                // a touch early: he does it the moment he can
@@ -204,7 +211,7 @@ class Sim {
 
   /* ---------- one tick, a sixtieth of a second ---------- */
   step() {
-    const dt = K.DT; if (this.ph === 'gb') { this.pt += dt; return this.gbStep(dt); }
+    const dt = K.DT; BP.half = this.mode === 1; if (this.ph === 'gb') { this.pt += dt; return this.gbStep(dt); }
     this.t += dt; this.pt += dt; this.wantPut(); this.since += dt; this.grace = Math.max(0, this.grace - dt);
     BP.mods(this);
     for (const p of this.P) this.tickMeters(p, dt);
@@ -219,6 +226,7 @@ class Sim {
     for (const p of this.P) { this.tick(p, dt * p.ts); this.move(p, dt * p.ts); }
     this.collide(dt);
     this.ball(dt);
+    if (this.need && this.ph === 'live' && this.B.k === 'held' && this.B.p.y < .05 && valueAt(this.B.p.t, this.B.p.x, this.B.p.z) > 1) { this.need = 0; this.e('cleared', { p: this.B.p }); }
     if (this.ph === 'live') this.ref.step(dt);
     this.ref.walk(dt);
   }
@@ -385,7 +393,7 @@ class Sim {
     this.B = { k: 'held', p, x: p.x, y: 1, z: p.z, vx: 0, vy: 0, vz: 0, t: 0, how };
     p.ai.hold = 0; p.ai.th = .12; p.caught = this.t; p.oop = null; p.combo = 0;
     if (turn) {
-      this.poss = p.t; this.since = 0; this.setSpots(p.t, p); this.e('turn', { t: p.t });
+      this.poss = p.t; this.since = 0; this.setSpots(p.t, p); this.e('turn', { t: p.t }); this.need = this.mode === 1 && this.ph === 'live' ? 1 : 0; if (this.need && valueAt(p.t, p.x, p.z) === 1) this.e('takeback', { p });
       for (const q of this.P) { q.ai.task = null; if (q.st.k === 'scr') this.set(q, 'free', 0); }
       this.pickCtrl(true);
     } else this.pickCtrl(this.user !== p.t && this.user >= 0 && hyp(this.me().x - p.x, this.me().z - p.z) > 3.2);
@@ -695,7 +703,7 @@ class Sim {
   startFT(p, n, then) {
     this.ph = 'ft'; this.pt = 0; this.ft = { p, then, n, shot: 0 };
     const t = p.t, s = dirOf(t), hx = this.hoop(t); this.poss = t;
-    this.put(p, hx - s * 4.36, 0); p.f = t ? Math.PI : 0;
+    this.need = 0; this.put(p, hx - s * 4.36, 0); p.f = s < 0 ? Math.PI : 0;
     const L = this.S[1 - t].concat(this.S[t].filter(q => q !== p)); let a = 0, c = 0;
     for (const q of L) {
       const d = q.t !== t; const i = d ? a++ : c++;

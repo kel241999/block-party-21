@@ -194,6 +194,7 @@ const DUNKS = {
 for (const t of BP.TEAMS) for (const p of t.p) p.dunks = (DUNKS[p.nick] || '').split(' ').filter(Boolean);
 for (const t of BP.TEAMS) for (const p of t.p) p.bag = (BAG[p.nick] || '').split(' ').filter(Boolean);
 
+BP.homeOf = c => BP.TEAMS.find(t => t.p.includes(c)) || BP.TEAMS[0]; BP.who = nick => { for (const t of BP.TEAMS) for (const p of t.p) if (p.nick === nick) return p; return null; };
 BP.ORDER = { PG: 0, SG: 1, SF: 2, PF: 3, C: 4 };
 if (typeof module !== 'undefined') module.exports = BP;
 })(typeof globalThis !== 'undefined' ? globalThis.BP : window.BP);

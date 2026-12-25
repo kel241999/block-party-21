@@ -33,7 +33,7 @@ S.gbTap = function () {
 S.gbEnd = function (res, by) {
   const g = this.gb, t = g.p.t; g.res = res; g.end = g.c + (res > 0 ? .5 : 1.05);
   if (res > 0) return this.e('gbok', { p: g.p });
-  this.score[t] = Math.max(0, this.score[t] - COST); if (by) { by.ss.stl++; this.charge(by, 40); }
+  this.score[t] = Math.max(0, this.score[t] - this.cost); if (by) { by.ss.stl++; this.charge(by, 40); }
   this.heat(g.p, -60); this.e('gbfail', { p: g.p, by, t });
 };
 /* the clock starts again and the play that was waiting goes ahead */
