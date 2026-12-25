@@ -115,7 +115,7 @@ A.finish = function (o, st) {
 /* the last bit: over the iron, down hard, and hang on */
 A.slamDown = function (o, st, W, u, done, land) {
   const T = this.T, r = o.rim, both = W.both || st.both, held = done && st.slam && land < st.hang, go = ease(clamp((u - 1.72) / .18)); if (!r || done && !held || go <= 0) return;
-  const dn = ease(clamp((u - 1.87) / .13)), up = [r[0], r[1] + lerp(.36, .05, dn), r[2]], sx = Math.sin(o.f), sz = -Math.cos(o.f), w = both ? .085 : 0, over = held ? 0 : .07 * (1 - dn), hx = o.hoop[0] - r[0], hz = o.hoop[1] - r[2];             // sx, sz: which way his left is
+  const dn = ease(clamp((u - 1.87) / .13)), up = [r[0], r[1] + lerp(.52, .05, dn), r[2]], sx = Math.sin(o.f), sz = -Math.cos(o.f), w = both ? .085 : 0, over = held ? 0 : .07 * (1 - dn), hx = o.hoop[0] - r[0], hz = o.hoop[1] - r[2];             // sx, sz: which way his left is
   const at = k => [up[0] + sx * k + hx * over * 4, up[1], up[2] + sz * k + hz * over * 4], grip = (O, s) => { const q = go; T[O + 6] = lerp(T[O + 6], 0, q); T[O + 7] = lerp(T[O + 7], -.75, q); T[O + 8] = lerp(T[O + 8], W.back ? -.65 : .65, q); T[O + 9] = lerp(T[O + 9], 0, q); T[O + 10] = lerp(T[O + 10], -.25, q); T[O + 11] = lerp(T[O + 11], W.back ? -1 : 1, q); };
   const back = W.back ? -1 : 1, m = st.lh ? -1 : 1; this.wantR = go; this.gR = at(-w * m); grip(HR); if (both) { this.wantL = go; this.gL = at(w * m); grip(HL); }
   if (held) {                                                                      // his legs keep going under him, then swing back

@@ -108,7 +108,7 @@ S.finish = function (p, kind, o = {}) {
   const s = dirOf(p.t), hx = this.hoop(p.t), d = this.hd(p), M = p.M, v0 = hyp(p.vx, p.vz), lay = kind === 'lay', oop = kind === 'oop', flying = M.fly && !lay, long = o.s === 'stretch' && M.long, reach = p.ht * 1.33 * M.size + M.leg;
   const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, walk = o.run && d > o.run ? clamp((d - o.run) / Math.max(5.6, v0), .08, .5) : o.stand && d > 2.1 ? .10 + .13 * (d - 1.6) : 0, two = !walk && (to < 2.6 || M.size > 1.2), low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
   const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying || M.mag && o.s === 'soar' ? .1 : under ? .27 : o.run && walk ? walk + .06 : walk ? walk + .2 : o.stand ? .28 : two ? .20 : .15;       // the gather
-  const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * (o.run && walk ? o.run : d), .42, .67) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
+  const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * (o.run && walk ? o.run : d), .42, .67) + (lay ? 0 : .06) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
   const open = !this.S[1 - p.t].some(q => !this.down(q) && (hyp(q.x - p.x, q.z - p.z) < 1.5 || hyp(q.x - hx, q.z) < 1.3));
   let st = o.s; if (o.euro) st = 'euro'; else if (lay) st = back ? 'rev' : st || 'lay'; else if (kind === 'bolt') st = this.r.pick(['tomahawk', 'power', 'windmill']); else if (flying) st = 'soar'; else if (long) st = 'stretch';
   else if (M.mag && o.s === 'soar') st = 'soar'; else if (o.stand) st = this.r.pick(['power', 'power', 'one']);
@@ -116,8 +116,8 @@ S.finish = function (p, kind, o = {}) {
   p.lastDk = st; const turn = st === 'reverse' || st === 'rev', B = DK[st];
   /* where his body is when it gets there. In front of the glass, and out the far side if he's going under */
   let e = clamp(phi, -1.75, 1.75); if (turn && back) e = -Math.sign(phi) * 1.3; const off = (lay ? turn ? .60 : .62 : .43) * (M.size > 1.2 ? 1.25 : 1), x1 = hx - s * Math.cos(e) * off, z1 = Math.sin(e) * off, a = Math.atan2(z1, x1 - hx);
-  const D = long ? .40 + .02 * d : g + F, y1 = long ? .05 : Math.max(low < 1 ? .12 : .24, K.HY + (lay ? -.15 : .17) - reach);
-  const q = this.set(p, 'fin', D + .62, { kind, style: st, D, g: long ? D : g, F, x0: p.x, z0: p.z, vx: long ? p.vx * .3 : p.vx, vz: long ? p.vz * .3 : p.vz, x1, z1, a, y1, y0: o.y0 || 0, A: long ? 0 : flying ? Math.min(1, K.G * F * F / 8) : Math.min(.62, K.G * F * F / 8 * (lay ? .92 : 1)) * low,
+  const D = long ? .40 + .02 * d : g + F, yh = long ? .05 : Math.max(low < 1 ? .12 : .24, K.HY + (lay ? -.15 : .17) - reach), y1 = long || lay ? yh : yh + (.20 + .44 * this.q(p, 'ver')) * (.55 + .5 * this.q(p, 'dnk')) * (low < 1 ? .75 : 1) * (o.stand && !walk ? .6 : 1);          // yh: how high he hangs. y1: how far over the rim he is when he throws it down
+  const q = this.set(p, 'fin', D + .62, { kind, style: st, D, g: long ? D : g, F, x0: p.x, z0: p.z, yh, vx: long ? p.vx * .3 : p.vx, vz: long ? p.vz * .3 : p.vz, x1, z1, a, y1, y0: o.y0 || 0, A: long ? 0 : flying ? Math.min(1, K.G * F * F / 8) : Math.min(.62, K.G * F * F / 8 * (lay ? .92 : 1)) * low,
     walk, stand: o.stand ? 1 : 0, f0: p.f, f1: turn ? a : Math.atan2(-z1, hx - x1), two: two ? 1 : 0, both: B && B.two ? 1 : 0, hang: B ? B.hang * (p.kg > 118 ? 1.25 : 1) : 0, pts: B ? B.pts : 0, lh: (Math.abs(p.z) > .45 ? p.z * s < 0 : p.hand < 0) ? 1 : 0, gb: o.gb, dud: o.dud, d0: d, val: o.val || 1, half: o.half, by: o.by, euro: o.euro });
   if (o.euro) { q.D = .72 + .035 * d; q.g = q.D * .46; q.F = q.D - q.g; q.d = q.D + .62; }
   if (!long) {                                                                                     // a push off the floor that ends up going exactly where the jump needs to go
@@ -154,6 +154,7 @@ S.tickFinish = function (p, dt) {
   if (!s.done) { s.done = 1; s.land = s.t; if (s.kind !== 'lay') { p.vy = 0; this.slam(p); } }
   /* a moment on the rim, then he lets go */
   if (s.land === undefined) s.land = s.t; const hang = s.slam ? s.hang : 0, free = s.t - s.land > hang;
+  if (!free && s.slam && s.yh !== undefined && s.style !== 'stretch') p.y = lerp(s.y1, s.yh, ease(clamp((s.t - s.land) / .17)));                      // down onto the rim
   if (free) { if (!s.let) { s.let = 1; if (s.slam) { p.vx = -Math.cos(p.f) * .5; p.vz = -Math.sin(p.f) * .5; } } p.vy -= K.G * dt; p.y += p.vy * dt; if (p.y > 0) { p.x += p.vx * dt; p.z += p.vz * dt; } }
   if (p.y <= 0 && (s.style !== 'stretch' || s.t - s.land > hang + .2)) { p.y = 0; p.vy = 0; this.set(p, 'free', 0); if (s.slam && this.ph === 'dead' && (s.pts > 4 || s.kind === 'oop' || s.kind === 'put')) p.stuck = Math.max(p.stuck, .5); if (Math.abs(p.x) > K.HX - .2) p.x -= Math.sign(p.x) * .1; }
   else if (p.y <= 0) { p.y = p.vy = 0; }
@@ -161,7 +162,7 @@ S.tickFinish = function (p, dt) {
 /* somebody meets him at the rim */
 const SLIP = { scoop: .48, rev: .5, roll: .85, euro: .34 };                    // what a change of hands or the rim itself does for him
 S.rimFight = function (p) {
-  const s = p.st, hx = this.hoop(p.t), dk = s.kind !== 'lay', safe = s.style === 'stretch' ? .3 : p.M.nb || s.kind === 'bolt' || this.has(p, 'big') || this.has(p, 'quake') && dk ? .2 : SLIP[s.style] || 1;     // some powers make it hard. None make it impossible
+  const s = p.st, hx = this.hoop(p.t), dk = s.kind !== 'lay', safe = s.style === 'stretch' ? .45 : p.M.nb || s.kind === 'bolt' || this.has(p, 'big') || this.has(p, 'quake') && dk ? .2 : SLIP[s.style] || 1;     // some powers make it hard. None make it impossible
   const off = (dk ? .5 * this.q(p, 'dnk') : .3 * this.q(p, 'sho')) + .25 * this.q(p, 'str') + .25 * this.q(p, 'ver');
   s.c = 0;
   for (const q of this.S[1 - p.t]) {
@@ -184,9 +185,9 @@ S.layupGo = function (p) {
 };
 S.slam = function (p) {
   const s = p.st; if (!this.holds(p)) return;
-  const v = s.kind === 'put' ? 1 - Math.max(0, (s.c || 0) - .45) * .3 : 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * (.3 * (1.2 - this.q(p, 'str')) + (s.stand ? .32 : 0));                 // no run up, so a body on him matters more
+  const far = s.style === 'stretch', v = far ? clamp(1.02 - .075 * Math.max(0, s.d0 - 2) - .24 * (s.c || 0) - .12 * clamp((1.9 - this.near(p.x, p.z, 1 - p.t).d) / 1), .35, .97) : s.kind === 'put' ? 1 - Math.max(0, (s.c || 0) - .45) * .3 : 1 - Math.max(0, .24 - .24 * this.q(p, 'dnk')) - (s.c || 0) * (.3 * (1.2 - this.q(p, 'str')) + (s.stand ? .32 : 0));                 // no run up, so a body on him matters more
   p.ss.fga++; s.slam = 1; p.vy = 0;
-  if (!s.gb && (s.dud || p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || s.style === 'stretch' || this.r.chance(v)))) {
+  if (!s.gb && (s.dud || p.M.brick && !p.M.nb || !(p.fire > 0 || p.M.fly || s.kind === 'bolt' || this.r.chance(v)))) {
     s.hang = .08; this.B = { k: 'loose', p: null, x: this.hoop(p.t), y: K.HY + .34, z: 0, vx: -dirOf(p.t) * this.r.r(.4, 4.6), vy: this.r.r(2.4, 5.4), vz: this.r.r(-2.4, 2.4), t: 0, last: p, reb: 1, sid: this.sid = (this.sid || 0) + 1 };
     this.e('clank', { p }); this.missed(p, s.foul); return;
   }

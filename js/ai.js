@@ -93,10 +93,12 @@ const erf = x => { const t = 1 / (1 + .3275911 * x), y = 1 - (((((1.061405429 * 
 function odds(G, p, c, x = p.x, z = p.z) {
   const d = hyp(x - G.hoop(p.t), z), S = G.skill(p, d), M = p.M, val = valueAt(p.t, x, z);
   const g = clamp(BP.GREEN(S) * (1 - BP.CON * c * M.con) * M.grn * (val > 1 ? M.arc : M.mid) * (p.fire > 0 ? 1.6 : 1), .0085, .14), pg = erf(g / (.058 * Math.SQRT2));
-  if (p.fire > 0) return G.cpu(p) ? clamp([.58, .70, .84, .97][G.lv.sho] - Math.max(0, d - 8) * .05 - .3 * c, .15, .97) : .97; if (M.brick) return pg;
+  if (p.fire > 0) return G.cpu(p) ? clamp([.70, .86, .94, .97][G.lv.sho] - Math.max(0, d - 9) * .035 - .2 * c, .15, .97) : .97; if (M.brick) return pg;
   return pg + (1 - pg) * (.03 + .29 * S * (1 - .75 * c));
 }
 AI.odds = odds;
+/* somebody close enough to swat it, and how likely he is to */
+const roof = (G, p) => { let w = 0; for (const q of G.S[1 - p.t]) { if (G.down(q)) continue; const d = hyp(q.x - p.x, q.z - p.z), R = 2.1 + Math.max(0, BP.tall(q)) + (q.M.blkR || 0); if (d < R) w = Math.max(w, (.35 + .4 * G.q(q, 'blk') + .5 * Math.max(0, BP.tall(q))) * (1 - .7 * d / R)); } return w; };
 /* how good he likes his chances at a Gamebreaker */
 const nerve = G => G.user < 0 ? .6 : .56;
 function handle(G, p, dt) {
@@ -110,7 +112,7 @@ function handle(G, p, dt) {
     const pat = clamp((A.hold - 1) / 8), road = lane(G, p), c = G.contest(p), W = G.pickShot(p), fin = W.k === 'shot' ? null : W.k, val = valueAt(t, p.x, p.z);
     let best = -1, act = null; const opt = (v, k, q) => { v += r.r(0, .16 * (1.35 - iq)); if (v > best) { best = v; act = { k, q }; } };
     opt(1.06 - pat * 1.05 + (back ? .5 : 0), 'hold');
-    if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = G.wins(t, val) ? nerve(G) * (1 - .3 * c) : odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
+    if (!back || p.c.look.range && A.hold > .5 || p.fire > 0) { const o = G.wins(t, val) ? nerve(G) * (1 - .3 * c) : odds(G, p, c); opt(o * (val === 1 ? d > 2.4 ? 1.45 : 1.1 : val) * (.5 + .55 * n.sho) * (back && !p.c.look.range ? .3 : back ? .62 : 1) + pat * .22 - (c > .3 && pat < .55 ? .3 : 0) - (p.on || p.fire > 0 ? .4 : 1) * .85 * roof(G, p) * (1 - .4 * pat) + (id === 'tall' || id === 'hook' || id === 'hood' || id === 'slow' ? .5 : 0) + (id === 'pop' && G.t - p.caught < 1.2 ? .9 : 0), 'shoot'); }
     if (!fin && W.ty && W.ty !== 'fade') opt(.68 + .50 * G.touch(p, W.ty, d) - .25 * c + pat * .2 - (G.wins(t, 1) ? .25 : 0), 'finish');                 // a floater or a hook
     if (!back && d > 2.6 && d < 6.9 && c > .22 && n.sho > .5 && !G.wins(t, 1)) opt(odds(G, p, c * .45) * 1.62 * (.5 + .55 * n.sho) + pat * .22, 'fade');
     if (fin) opt((fin === 'dunk' ? 1.2 : .86) + (road > .5 ? .25 : 0) - (G.near(hx, 0, 1 - t).d < 1.4 && !p.M.nb ? .12 : 0) - (G.wins(t, 1) ? .25 : 0), 'finish');

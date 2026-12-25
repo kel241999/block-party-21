@@ -487,7 +487,7 @@ class Sim {
 
   /* ---------- defense ---------- */
   /* how far away he can go get somebody's jumper */
-  swatR(p) { return 2.7 + 1.5 * Math.max(0, BP.tall(p)) + .6 * this.q(p, 'blk') + (p.id === this.ctrl ? .5 : 0) + (p.M.long ? 2.4 : 0) + (p.M.nono ? 1.6 : 0); }
+  swatR(p) { return 2.7 + .8 * Math.max(0, BP.tall(p)) + .6 * this.q(p, 'blk') + (p.id === this.ctrl ? .5 : 0) + (p.M.long ? 2.4 : 0) + (p.M.nono ? 1.6 : 0); }
   /* the man for the job when they're shooting: yours if he's close enough, or else the closest teammate */
   swatMan(me) {
     const o = this.S[1 - me.t].find(q => q.st.k === 'shoot' && !q.st.rel && !q.st.ft); if (!o || this.ph !== 'live') return null;
@@ -560,7 +560,7 @@ class Sim {
   /* ---------- jump shots ---------- */
   skill(p, d) {
     const s = this.q(p, 'sho'), range = p.c.look.range ? 60 : 5.2 + 5 * s;
-    if (p.c.look.range && this.cpu(p) && d > 9) return clamp(s * Math.max(.2, 1 - (d - 9) * [.16, .11, .07, .035][this.lv.sho]), .04, 1.05);       // the computer's Zip Code has to come back to earth
+    if (p.c.look.range && this.cpu(p) && d > 11) return clamp(s * Math.max(.3, 1 - (d - 11) * [.10, .04, .025, .015][this.lv.sho]), .04, 1.05);       // the computer's Zip Code has to come back to earth
     return clamp(s * (d > range ? Math.max(.1, 1 - (d - range) * .16) : 1) + (d < 4 ? .1 : 0), .04, 1.05);
   }
   /* 0 = wide open, 1 = smothered */
@@ -587,7 +587,7 @@ class Sim {
     if (p.M.fade && !o.ft && ty !== 'fade') { s.push = [-ux * 2.1, -uz * 2.1]; s.leg1 = 1; }
     if (ty === 'float') { const k = clamp(ux * p.vx + uz * p.vz, 2, 4.4) * clamp((d - .7) / 2.4); s.push = [ux * k, uz * k]; s.lh = (Math.abs(p.z) > .6 ? p.z * dirOf(p.t) < 0 : p.hand < 0) ? 1 : 0; }
     if (ty === 'hk') { const v = -uz * p.vx + ux * p.vz; s.lh = Math.abs(v) > .6 ? v > 0 ? 0 : 1 : p.hand < 0 ? 1 : 0; const k = Math.abs(v) > .6 ? clamp(v, -2.2, 2.2) : 0; s.push = [-uz * k, ux * k]; }
-    if (p.id !== this.ctrl || o.auto) s.at = T + this.r.n(this.cpu(p) ? [.092, .080, .062, .048][this.lv.sho] : .061);
+    if (p.id !== this.ctrl || o.auto) s.at = T + this.r.n(this.cpu(p) ? [.092, .072, .060, .048][this.lv.sho] : .061);
     if (o.gb || o.dud) s.at = T;
     p.stam = Math.max(0, p.stam - .02); this.e('shoot', { p, val, hook, ty });
     /* defenders get a hand up */
@@ -617,8 +617,8 @@ class Sim {
     if (!s.ft && !s.gb) { const q = this.swat(p, (grn ? .5 : 1) * (Y ? Y.b : 1)); if (q) return this.blocked(q, p); }            // even a green can be blocked
     if (grn) made = true;
     else if (p.M.brick || s.dud) made = false;
-    else if (p.fire > 0) made = !this.cpu(p) || this.r.chance(clamp([.58, .70, .84, 1][this.lv.sho] - Math.max(0, s.d0 - 8) * .05 - .3 * c, .15, 1));             // yours always go. Theirs mostly
-    else made = this.r.chance((ae <= g + .04 ? .05 + .45 * S * (1 - .75 * c) + (s.ft ? .2 : 0) : .01 + .12 * S * (1 - c)) * (this.cpu(p) && !s.ft ? [.6, .75, .9, 1][this.lv.sho] : 1));
+    else if (p.fire > 0) made = !this.cpu(p) || this.r.chance(clamp([.70, .86, .94, 1][this.lv.sho] - Math.max(0, s.d0 - 9) * .035 - .2 * c, .15, 1));             // yours always go. Theirs mostly
+    else made = this.r.chance((ae <= g + .04 ? .05 + .45 * S * (1 - .75 * c) + (s.ft ? .2 : 0) : .01 + .12 * S * (1 - c)) * (this.cpu(p) && !s.ft ? [.7, .95, 1, 1][this.lv.sho] : 1));
     if (!s.ft) { p.ss.fga++; if (grn) { p.ss.grn++; this.charge(p, 8); } }
     this.e('release', { p, grade, val: s.val, d: s.d0, c, ty: s.ty });
     let foul = null;

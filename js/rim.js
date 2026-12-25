@@ -153,14 +153,14 @@ S.snatch = function (q, b) {
 S.bk = function (q) { return this.cpu(q) ? [.4, .6, .82, 1][this.lv.def] : this.user < 0 ? .8 : 1; };
 /* a hand on it as it leaves his. Greens and high-arcing powers are harder to get, never safe */
 S.swat = function (p, k = 1) {
-  if (p.gold) return null;
+  if (p.gold) return null; const quick = 1 - .5 * Math.max(0, this.q(p, 'sho') - .3) / .7;                              // a real shooter gets it off before you get there
   for (const q of this.S[1 - p.t]) {
     const d = hyp(q.x - p.x, q.z - p.z), blk = this.q(q, 'blk');
     if (q.st.k !== 'jump' || q.y < .1) continue;
     const h = tall(q), R = 1 + .55 * blk + .7 * Math.max(0, h) + q.M.blkR; if (d > R) continue;
     const hi = reachOf(q) - reachOf(p);
     const me = q.id === this.ctrl, c = (.24 + .66 * blk + .08 * this.q(q, 'diq')) * (1 + .55 * h) * (1 - .4 * d / R) * clamp(.72 + hi * .8, .15, 1.35) + (q.M.fly || q.M.blkR > 1 ? .3 : 0) + (q.M.nono ? .2 : 0);
-    if (this.r.chance((me ? Math.min(.97, c * 1.1 + .30) * (k < 1 ? .82 + .16 * Math.max(0, h) : 1) : c * k * this.bk(q)) * (p.M.nb ? .16 : 1))) return q; else if (me) q.st.tried = this.t;                 // your own man gets every benefit of the doubt
+    if (this.r.chance((me ? Math.min(.97, c * 1.1 + .30) * (k < 1 ? .82 + .16 * Math.max(0, h) : 1) : c * k * this.bk(q)) * (p.M.nb ? .16 : 1) * quick * (d > 1.5 ? .8 : 1))) return q; else if (me) q.st.tried = this.t;                 // your own man gets every benefit of the doubt
   }
   return null;
 };
