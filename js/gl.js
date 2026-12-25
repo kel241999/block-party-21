@@ -144,9 +144,9 @@ void main(){vec4 t=texture(uT,vU);float a=t.a*abs(vC.a);vec3 c=t.rgb*vC.rgb*a;if
   crowd: [`${HEAD}
 layout(location=0)in vec2 aQ;layout(location=1)in vec4 iP;layout(location=2)in vec4 iX;uniform mat4 uVP;uniform float uTime,uHype;uniform vec3 uEye;out vec2 vU;out vec3 vP;out float vK;
 void main(){vec2 d=normalize(uEye.xz-iP.xz);vec3 r=vec3(d.y,0.,-d.x);float t=uTime*(2.2+iX.y*1.4)+iX.y*40.;float h=uHype*smoothstep(iX.y*.7,iX.y*.7+.2,uHype);float up=h*abs(sin(t*1.7))*.32+.018*sin(t);
-float cheer=h>.25?1.+step(0.,sin(t*1.7+.8)):0.;vec3 p=iP.xyz+r*aQ.x*iP.w*.5+vec3(0.,(aQ.y*.5+.5)*iP.w*1.0+up,0.);vU=vec2((iX.x+aQ.x*iX.z*.5+.5)/8.,1.-(cheer+.5-aQ.y*.5)/3.);vP=p;vK=iX.w;gl_Position=uVP*vec4(p,1.);}`,
+float cheer=h>.25?3.+step(0.,sin(t*1.7+.8)):floor(fract(iX.y*7.31)*2.999);vec3 p=iP.xyz+r*aQ.x*iP.w*.5+vec3(0.,(aQ.y*.5+.5)*iP.w*1.0+up,0.);vU=vec2((iX.x+aQ.x*iX.z*.5+.5)/8.,1.-(cheer+.5-aQ.y*.5)/5.);vP=p;vK=iX.w;gl_Position=uVP*vec4(p,1.);}`,
   `${HEAD}in vec2 vU;in vec3 vP;in float vK;${LIGHT}
-uniform sampler2D uT;out vec4 o;void main(){vec4 t=texture(uT,vU);if(t.a<.5)discard;vec3 c=t.rgb;c*=c;o=show(fogged(c*vK*(uSkyA*1.3+uSunC*.42+uLc[0]*.5*step(.001,uLa[0].w))),1.);}`],
+uniform sampler2D uT;out vec4 o;void main(){vec4 t=texture(uT,vU);if(t.a<.5)discard;vec3 c=t.rgb;c*=c;c=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.62);o=show(fogged(c*vK*(uSkyA*1.3+uSunC*.42+uLc[0]*.5*step(.001,uLa[0].w))),1.);}`],
   line: [`${HEAD}
 layout(location=0)in vec3 aP;layout(location=1)in vec4 aC;layout(location=2)in float aE;uniform mat4 uVP;out vec4 vC;out float vE;void main(){vC=aC;vE=aE;gl_Position=uVP*vec4(aP,1.);}`,
   `${HEAD}in vec4 vC;in float vE;out vec4 o;void main(){float a=max(0.,1.-vE*vE);float k=abs(vC.a)*a;o=vec4(vC.rgb*k+vec3(pow(a,6.)*abs(vC.a)*.6),vC.a<0.?0.:k);}`],
@@ -345,7 +345,7 @@ void main(){float e=1./1024.;float h=H(vU),x=H(vU+vec2(e,0.)),y=H(vU+vec2(0.,e))
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.SM, this.SM); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.4, 2.5);
     let P = this.P.deepS; const I = this.I = this.I || mat.id(); gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uLP, false, this.LP);
     for (const s of S) if (s.cast) { gl.uniformMatrix4fv(P.u.uM, false, I); this.go(s.m); } for (const s of D) if (s.cast !== 0) { gl.uniformMatrix4fv(P.u.uM, false, s.M); this.go(s.m); }
-    P = this.P.deepB; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uLP, false, this.LP); for (const b of B) if (!(b.ghost > .5)) { gl.uniform4fv(P.u.uB, b.bones); this.go(b.m, b.m.body); }
+    P = this.P.deepB; gl.useProgram(P.p); gl.uniformMatrix4fv(P.u.uLP, false, this.LP); for (const b of B) if (!(b.ghost > .5) || b.keep) { gl.uniform4fv(P.u.uB, b.bones); this.go(b.m, b.m.body); }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     if (this.hdr) { gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms.f); gl.viewport(0, 0, this.rw, this.rh); } else { const p = this.plain(this.w, this.h); gl.bindFramebuffer(gl.FRAMEBUFFER, p.f); gl.viewport(0, 0, this.w, this.h); }
     gl.clearColor(E.fog[0], E.fog[1], E.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); this.tex(1, this.sh);

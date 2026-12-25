@@ -198,9 +198,10 @@ P.shot = function (o, st) {
   const m = (i) => lerp(lerp(F.dip[i] - (i === 1 ? .06 * (1 - g) : 0), F.dip[i], g), lerp(F.set[i], F.rel[i], x), r), X = m(0), y = m(1), z = m(2), e = F.el;
   if (F.two) { this.armTo(HR, hand(X - .115, y - .02, z - .01, [-1, lerp(-.2, e[1], r), -.2], [.95, 0, lerp(.1, .5, x)], [.05, lerp(.4, .95, r), lerp(.9, .2, r)]), 1); this.armTo(HL, hand(X + .115, y - .02, z - .01, [1, lerp(-.2, e[1], r), -.2], [-.95, 0, lerp(.1, .5, x)], [-.05, lerp(.4, .95, r), lerp(.9, .2, r)]), 1); }
   else { this.armTo(HR, hand(X - .035, y - .075, z - .03, e, [.15, lerp(.1, .5, r), 1], [.12, lerp(.3, .85, r), lerp(1, -.45, r)]), 1); this.armTo(HL, hand(X + .13, y - .005, z + .015, [.9, -.7, .1], [-1, 0, 0], [-.1, .85, .4]), 1); }
-  this.legTo(FL, F.L || [.13, 0, .02, .75, .1, .1, 1], up); this.legTo(FR, F.R || [-.12, .0, .05, .75, -.1, -.1, 1], up);
+  /* from the waist down it's a real one: step in, sink, go up, land on both feet. The arms and a little of the legs are his own */
+  const off = st.T * .42, dn = st.T + .34, bk = T[3], b6 = T[6]; this.spring(st.t < off ? st.t / off : st.t < dn ? 1 + (st.t - off) / (dn - off) : 2, Math.max(0, st.t - dn) * .8, 1); if (st.t >= off) { T[3] = lerp(T[3], bk, .5); T[6] = lerp(T[6], b6, .5); } if (o.y > .02) { this.legTo(FL, F.L || [.13, 0, .02, .75, .1, .1, 1], up * .45); this.legTo(FR, F.R || [-.12, .0, .05, .75, -.1, -.1, 1], up * .45); }
   if (rel) {
-    const f = clamp(since / .10), q = 1 - clamp((since - F.hold) / .22), a = F.after;
+    const f = clamp(since / .10), q = 1 - clamp((since - Math.max(F.hold, .36)) / .22), a = F.after;
     if (a === 'both') { const u = both(.17, .60, .36, [.8, -.7, .1], [.3, -.5, .8], [.2, .7, .7]); this.armTo(HL, u.L, f * q); this.armTo(HR, u.R, f * q); }
     else { this.armTo(HR, a === 'finger' ? hand(-.12, .74, .20, [-.7, -.6, .2], [.2, 0, 1], [0, 1, .15]) : a === 'open' ? hand(-.15, .62, .30, [-.7, -.7, .2], [-.3, -.5, .8], [-.1, .4, .9]) : hand(-.10, .70, .24, [-.6, -.7, .2], [0, -.75, .6], [0, -.75, .8]), f * q); this.armTo(HL, a === 'open' ? hand(.30, .24, .20, [.9, -.7, -.1], [-.5, 0, .8], [.2, .9, .3]) : hand(.20, .46, .20, [.9, -.7, .1], [-1, 0, 0], [0, .9, .3]), f * q); }
     return null;

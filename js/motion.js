@@ -12,12 +12,16 @@ setW(0, 3, 2.1, .80); setW(3, 6, 1.95, .70); setW(6, 9, 1.75, .58); setW(9, 12, 
 for (const o of [HL, HR]) { setW(o, o + 3, 2.0, .64); setW(o + 3, o + 6, 1.7, .82); setW(o + 6, o + 9, 1.7, .72); setW(o + 9, o + 12, 1.55, .54); }
 for (const o of [FL, FR]) { setW(o, o + 3, 2.15, 1); setW(o + 3, o + 4, 2, .9); setW(o + 4, o + 7, 1.7, 1); }
 const EXACT = { fin: 1, shoot: 1, form: 1, jump: 1, up: 1 };                         // the ball is on its way somewhere: no wobble
+/* A recording already has the weight in it, so the springs must not iron it flat: they're told how fast the pose is moving and keep up with it.
+   Only a jump from one thing to another is left for them to smooth over. LIM: faster than this is a jump */
+const LIM = new Float32Array(N).fill(26); for (const [a, b, v] of [[0, 3, 7], [3, 12, 16], [HL, HL + 3, 15], [HR, HR + 3, 15], [FL, FL + 3, 20], [FR, FR + 3, 20]]) LIM.fill(v, a, b);
+const KEEPUP = { free: 1, move: 1, shoot: .9, form: .9, catch: .9, fake: .8, pass: .7, cele: .6, pose: .8, inb: .8, pow: .5, steal: .6, sad: .7, stum: .5 };
 P.settle = function (rate, frate, dt, k) {
-  const T = this.T, X = this.P, V = this.V || (this.V = new Float32Array(N)), n = Math.max(1, Math.ceil(dt * 118)), h = dt / n, sharp = EXACT[k];
+  const T = this.T, X = this.P, V = this.V || (this.V = new Float32Array(N)), n = Math.max(1, Math.ceil(dt * 118)), h = dt / n, sharp = EXACT[k], T0 = this.T0 || (this.T0 = Float32Array.from(T)), key = k + (this.moKey || ''), ff = key === this.was && dt > .002 ? KEEPUP[k] || 0 : 0; this.was = key;
   for (let i = 0; i < N; i++) {
-    const w = (i >= FL ? frate : rate) * W[i], d = sharp ? Math.max(.88, D[i]) : D[i], a = w * w * h, b = 1 / (1 + 2 * d * w * h); let x = X[i], v = V[i]; const t = T[i];
-    for (let j = 0; j < n; j++) { v = (v + (t - x) * a) * b; x += v * h; }
-    X[i] = x; V[i] = v;
+    const w = (i >= FL ? frate : rate) * W[i], d = sharp ? Math.max(.88, D[i]) : D[i], a = w * w * h, b = 1 / (1 + 2 * d * w * h); let x = X[i], v = V[i], g = ff ? (T[i] - T0[i]) / dt : 0; if (g > LIM[i] || g < -LIM[i]) g = 0; g *= ff; const t = T[i], t0 = g ? t - g * dt : t, c = 2 * d * w * h * g;
+    for (let j = 0; j < n; j++) { const q = g ? t0 + (t - t0) * (j + 1) / n : t; v = (v + (q - x) * a + c) * b; x += v * h; }
+    X[i] = x; V[i] = v; T0[i] = t;
   }
 };
 /* something ran into him. x, z: which way it pushed, on the court. k: 0 a brush, 1 a real bump, 2 a truck */
@@ -26,27 +30,6 @@ P.jolt = function (x, z, k = 1, hi = .5) {
   V[0] -= 1.6 * k; V[1] += a * 1.5 * k; V[2] += b * 1.5 * k; V[3] += b * 5 * k; V[4] -= a * 5 * k; V[6] += b * lerp(4, 9, hi) * k; V[7] -= a * lerp(4, 9, hi) * k; V[8] += (Math.random() - .5) * 9 * k; V[9] -= b * 9 * k; V[11] += a * 8 * k;
   for (const [o, g] of [[HL, 1], [HR, -1]]) { V[o] += (g * 2.2 - a * 3.4) * k; V[o + 1] += 3.6 * k; V[o + 2] -= b * 3.8 * k; }
 };
-
-/* ---------- shoes that grip ----------
-   Standing or turning on the spot, a foot stays where it is until the body has gone too far past it. Then he picks it up and steps */
-const STAND = { free: 1, catch: 1, pass: 1, fake: 1, steal: 1, inb: 1, sad: 1, doze: 1, pow: 1, scr: 1 };
-P.plant = function (o, s) {
-  const X = this.P, L = this.lk || (this.lk = [{ on: 0 }, { on: 0 }]), v = hyp(this.vx, this.vz), w = 1 - clamp((v - .45) / .8);
-  if (!STAND[o.st.k] || o.y > .03 || w <= 0 || this.acting && this.acting.t > 0 || this.hero || this.leg > .02 || this.size !== this.wasSize) { L[0].on = L[1].on = 0; this.wasSize = this.size; return null; }
-  const c = Math.cos(o.f), n = Math.sin(o.f), keep = X.slice(FL, N), dt = this.dt;
-  for (let i = 0; i < 2; i++) {
-    const l = L[i], O = i ? FR : FL, x = X[O], z = X[O + 2], wx = o.x + (x * n + z * c) * s, wz = o.z + (z * n - x * c) * s, wy = o.f - X[O + 4];
-    if (X[O + 1] > .055) { l.on = 0; continue; }                                      // he's picking that one up on purpose
-    if (!l.on || hyp(l.x - wx, l.z - wz) > 1) { l.on = 1; l.x = wx; l.z = wz; l.f = wy; l.q = 1; continue; }
-    const far = hyp(l.x - wx, l.z - wz) / s, tw = Math.abs(wrap(l.f - wy)), other = L[1 - i];
-    if (l.q >= 1 && (far > .13 || tw > .5) && (other.q >= .7 || !other.on || far > .4)) { l.q = 0; l.x0 = l.x; l.z0 = l.z; l.f0 = l.f; l.h = clamp(.03 + far * .16, .03, .09); l.T = clamp(.20 - far * .12, .11, .2); }
-    let y = 0; if (l.q < 1) { l.q = Math.min(1, l.q + dt / l.T); const u = ease(l.q); l.x = lerp(l.x0, wx, u); l.z = lerp(l.z0, wz, u); l.f = l.f0 + wrap(wy - l.f0) * u; y = Math.sin(l.q * Math.PI) * l.h; }
-    const dx = (l.x - o.x) / s, dz = (l.z - o.z) / s; X[O] = lerp(x, dx * n - dz * c, w); X[O + 2] = lerp(z, dx * c + dz * n, w); X[O + 1] += y * w; X[O + 3] += y * 3.2 * w; X[O + 4] += wrap(o.f - l.f - X[O + 4]) * w;
-  }
-  return keep;
-};
-const solve0 = P.solve;
-P.solve = function (o, s, ball) { this.of = o.f; const k = this.plant(o, s); solve0.call(this, o, s, ball); if (k) this.P.set(k, FL); };
 
 /* ---------- stops, cuts and first steps ---------- */
 P.feel = function (o, st, dt, v, lx, lz, go, run, def) {
@@ -57,7 +40,7 @@ P.feel = function (o, st, dt, v, lx, lz, go, run, def) {
   this.since = Math.max(0, (this.since || 0) - dt);
   const S = this.skid;
   if (S) {                                                                           // he sits down into it, front foot out, and rocks back up
-    S.t += dt; const out = clamp((S.t - .20) / .20), m = ease(clamp(S.t / .06)) * (1 - ease(out)); if (out >= 1 || v > 3.4 && dec < 2) this.skid = null;
+    S.t += dt; const out = clamp((S.t - .24) / .22), m = ease(clamp(S.t / .13)) * (1 - ease(out)); if (out >= 1 || v > 3.4 && dec < 2) this.skid = null;
     const c = Math.cos(o.f), s = Math.sin(o.f), dx = S.x * s - S.z * c, dz = S.x * c + S.z * s, L = S.L, f = L > 0 ? FL : FR, b = L > 0 ? FR : FL;
     T[0] = lerp(T[0], -.21, m); T[1] = lerp(T[1], -dx * .10, m); T[2] = lerp(T[2], -dz * .13, m); T[3] = lerp(T[3], -dz * .20, m); T[4] = lerp(T[4], dx * .22, m); T[6] = lerp(T[6], .24, m); T[7] = lerp(T[7], -dx * .10, m); T[9] = lerp(T[9], -.18, m);
     this.legTo(f, [dx * .46 + L * .12, 0, dz * .46, -.24 * Math.max(0, dz), L * .15, L * .2, 1], m); this.legTo(b, [-dx * .06 - L * .15, 0, -dz * .10, .22, -L * .2, -L * .3, 1], m);
@@ -165,7 +148,7 @@ P.dribble = function (o, st, dt, v, H, bx, run) {
   const on = this.own && o.live && SHOW[this.g.h] && st.k === 'free' && v < .5 && this.leg < .02 && (this.still || 0) > .75 && !(this.post > .05); if (!on && this.xs === undefined) return s;
   if (this.xs === undefined) { this.xs = s.r[0]; this.sd = bx; this.pd = this.dr; } const d = this.dr; if (d < this.pd) this.sd = -this.sd; this.pd = d;
   if (!on) { this.xs += (s.r[0] - this.xs) * (1 - Math.exp(-dt * 16)); if (Math.abs(this.xs - s.r[0]) < .03) { this.xs = undefined; return s; } s.r[0] = s.hr[0] = this.xs; return s; }
-  const a = this.sd, k = clamp(d / .78), x = a * .34 * (1 - 2 * k), O = k < .46 ? a > 0 ? HL : HR : a > 0 ? HR : HL, lo = .80; this.xs = x; const y = s.r[1] > .14 ? .125 + (s.r[1] - .125) * lo : s.r[1], g = -Math.cos(k * Math.PI) * a;
+  const a = this.sd, k = clamp(d / .74), x = a * .34 * (1 - 2 * k), O = k < .36 ? a > 0 ? HL : HR : a > 0 ? HR : HL, lo = .80; this.xs = x; const y = s.r[1] > .14 ? .125 + (s.r[1] - .125) * lo : s.r[1], g = -Math.cos(k * Math.PI) * a;
   T[0] -= .07; T[3] += .07; T[6] += .06; T[1] += g * -.035; T[4] += g * .05; T[7] += g * .10; T[8] += g * .16; T[9] -= .06; this.arms(both(.30, -.34, .34, [.8, -.1, -.6], [0, -1, .1], [-.1, -.2, 1])); T[FL] += .05; T[FR] -= .05; T[FL + 2] += .05; T[FR + 2] -= .05;
   s.r = [x, y, .40]; s.hr = [O === HL ? Math.max(.16, x) : Math.min(-.16, x), Math.max(y + .135, .70), .38]; s.O = O; return s;
 };

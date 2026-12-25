@@ -34,11 +34,15 @@ Good to know when you put it in an app:
 | `js/gl.js`, `js/world.js`, `js/view.js` | drawing, the courts, the camera |
 | `js/body.js`, `js/wardrobe.js` | the players' bodies and clothes |
 | `js/anim.js`, `js/dunks.js`, `js/style.js` | animations: basics, dunks, each player's own style |
+| `js/clips.js` | recordings of real people running, dribbling, cutting, sliding and shooting, as numbers. Made by `tools/mocap.py`, not by hand |
+| `js/mocap.js` | plays those recordings back: strides matched to his speed, shoes that hold the floor, dribble moves, each player's own habits on top |
 | `js/motion.js`, `js/juice.js` | weight: springs, gripping feet, stops, falls, landings, bumps, hand slaps |
 | `js/badges.js`, `js/badgeui.js` | the 66 badges: what they do and when they go off, and how they look |
 | `js/audio.js`, `js/ui.js`, `js/main.js` | sound, menus and the scoreboard, and the loop that ties it together |
 
 The scripts are loaded in the order they stand in `index.html`, and that order matters.
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. It is free to use, also in things you sell. To make `js/clips.js` again: get the BVH copies from github.com/una-dinosauria/cmu-mocap and run `python3 tools/mocap.py <its data folder> js/clips.js`.
 
 ## Checks
 The checks need Node, Playwright and Chrome (each file has the paths to both in its first lines; change them for your machine). The most useful ones:
@@ -47,6 +51,7 @@ The checks need Node, Playwright and Chrome (each file has the paths to both in 
 - `node test/watch.js 10` plays games with drawing and compares the scoreboard with the score on every frame
 - `node test/play.js` taps through a game the way a person would
 - `node test/badges.js 40` lists who has which badges and how often each one goes off
+- `node test/feet.js 3` measures whether shoes slide, whether anything jumps from one frame to the next, and what a body costs to move
 - `node test/level.js 30` measures how hard each difficulty level is
 
 ## Working on it
