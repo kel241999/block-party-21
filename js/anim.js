@@ -182,7 +182,8 @@ class Actor {
   bone(i, X, Y, Z, t, o) { const B = this.bones, k = i * 12, z = this.size; X = [X[0] * z, X[1] * z, X[2] * z]; Y = [Y[0] * z, Y[1] * z, Y[2] * z]; Z = [Z[0] * z, Z[1] * z, Z[2] * z]; for (let r = 0; r < 3; r++) { B[k + r * 4] = X[r]; B[k + r * 4 + 1] = Y[r]; B[k + r * 4 + 2] = Z[r]; B[k + r * 4 + 3] = t[r] - (X[r] * o[0] + Y[r] * o[1] + Z[r] * o[2]); } }
   put(i, m, t, o) { this.bone(i, [m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]], t, o); }
   solve(o, s, ball) {
-    const was = this.ball, P = this.P, J = this.b.J, z = this.size, sc = z, root = [o.x, o.y, o.z], F = face(o.f + 0), F2 = this.yaw ? mul(F, ry(this.yaw)) : F; if (o.st.k !== 'fin') this.yaw = 0;
+    const was = this.ball, P = this.P, J = this.b.J, z = this.size, sc = z, root = [o.x, o.y, o.z], F = face(o.f + 0); let F2 = this.yaw ? mul(F, ry(this.yaw)) : F; if (o.st.k !== 'fin') this.yaw = this.flip = 0;
+    if (this.flip) { F2 = mul(F2, rx(this.flip)); const c = J.hips[1] * z, d = ap(F2, 0, c, 0); root[0] -= d[0]; root[1] += c - d[1]; root[2] -= d[2]; }                                 // head over heels, round his belt
     const at = v => [v[0] * sc, v[1] * sc, v[2] * sc], rel = (a, b) => at(sub(J[a], J[b])), k = this.b.s * z;
     const hipT = add(root, ap(F2, P[1] * k, J.hips[1] * z + P[0] * k + this.leg, P[2] * k)), Rh = mul(mul(F2, ry(P[5])), mul(rx(P[3]), rz(P[4])));
     const Rs = mul(Rh, mul(ry(P[8] * .45), mul(rx(P[6] * .5), rz(P[7] * .5)))), Rc = mul(Rs, mul(ry(P[8] * .55), mul(rx(P[6] * .5), rz(P[7] * .5)))), spT = add(hipT, ap(Rh, ...rel('spine', 'hips'))), chT = add(spT, ap(Rs, ...rel('chest', 'spine'))), hdT = add(chT, ap(Rc, ...rel('head', 'chest')));

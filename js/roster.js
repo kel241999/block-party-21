@@ -187,9 +187,9 @@ const BAG = {
 };
 /* the dunks each of them goes to first */
 const DUNKS = {
-  Sky: 'statue legs one', 'Long Arm': 'one statue', Magnet: 'power clutch', Redline: 'tomahawk one cradle', 'Two Tall': 'power', Viper: 'reverse windmill one', 'Fast Break': 'statue one', Century: 'power eagle', Tiny: 'power eagle', Bolt: 'tomahawk clutch cradle', Crown: 'tomahawk windmill', Quicksand: 'power',
-  Earthquake: 'eagle tomahawk windmill', Timber: 'power', Cyclone: 'spin360 cradle', 'Brick City': 'power tomahawk', Stretch: 'one power', Bodyguard: 'power', Lockbox: 'one power', Sandman: 'one reverse', 'Hang Time': 'tomahawk statue cradle', 'Wrecking Ball': 'power eagle', 'Not Today': 'power', Downhill: 'eagle power statue', 'Air Mail': 'windmill legs spin360 eagle',
-  'Full Throttle': 'tomahawk cradle clutch', Sidewinder: 'one tomahawk', Textbook: 'power', Trapdoor: 'power', 'Step Over': 'one', Fog: 'statue reverse', Sticky: 'one', 'Last Call': 'power one'
+  Sky: 'flip eastbay statue legs', 'Long Arm': 'one statue', Magnet: 'power clutch', Redline: 'kick tomahawk cradle', 'Two Tall': 'power', Viper: 'blind scorpion windmill', 'Fast Break': 'kick statue', Century: 'scorpion eagle power', Tiny: 'power eagle', Bolt: 'spin720 tomahawk cradle', Crown: 'mill2 tomahawk kick', Quicksand: 'power',
+  Earthquake: 'scorpion eagle tomahawk', Timber: 'power', Cyclone: 'spin720 spin360 cradle', 'Brick City': 'power tomahawk', Stretch: 'one power', Bodyguard: 'power', Lockbox: 'one power', Sandman: 'one reverse', 'Hang Time': 'around mill2 kick statue', 'Wrecking Ball': 'power eagle', 'Not Today': 'power', Downhill: 'kick eagle scorpion', 'Air Mail': 'eastbay mill2 flip windmill legs',
+  'Full Throttle': 'kick tomahawk clutch', Sidewinder: 'one tomahawk', Textbook: 'power', Trapdoor: 'power', 'Step Over': 'one', Fog: 'blind reverse', Sticky: 'one', 'Last Call': 'power one'
 };
 for (const t of BP.TEAMS) for (const p of t.p) p.dunks = (DUNKS[p.nick] || '').split(' ').filter(Boolean);
 for (const t of BP.TEAMS) for (const p of t.p) p.bag = (BAG[p.nick] || '').split(' ').filter(Boolean);

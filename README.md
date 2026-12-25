@@ -20,6 +20,7 @@ Good to know when you put it in an app:
 - Story mode: start with three, win ten cities, and unlock all 50. Two Tall is last and hardest
 - 1 on 1: half court, first to 11 or 21, whoever gets scored on gets the ball, and you take it back past the arc
 - A shot meter (green goes in), a dribble stick, turbo, screens, lobs, alley-oops, putbacks, blocks with one or two hands
+- 22 dunks, from a plain slam to a double windmill, a 720, a 360 between the legs and a front flip. Hold Turbo with a clear lane for the big ones
 - Shots from closer in than the arc are 1, the arc is 2, past half court is 3
 - Three badges per player, one of them tied to his superpower. They level up from Chalk to Chrome, Neon and Mythic
 - Four difficulty levels, a season, refs if you want them, and four outfits per player
@@ -58,6 +59,8 @@ The checks need Node, Playwright and Chrome (each file has the paths to both in 
 - `node test/bot.js 40 -1 1` mashes buttons in 1 on 1
 - `node test/badges.js 40` lists who has which badges and how often each one goes off
 - `node test/feet.js 3` measures whether shoes slide, whether anything jumps from one frame to the next, and what a body costs to move
+- `node test/dunks.js out.jpg "flip,mill2,scorpion" 8` films dunks as a strip of pictures. Add `. game` to see them from the game's camera
+- `node test/smooth.js` measures how even a dunk looks in slow motion and on 120 Hz screens
 - `node test/level.js 30` measures how hard each difficulty level is
 
 ## Working on it

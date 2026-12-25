@@ -7,20 +7,29 @@ const { clamp, lerp, hyp, ease, wrap } = BP.U, K = BP.K, { dirOf, valueAt } = BP
 
 /* g: size of the green window. c: how much a hand in his face bothers it. b: how easy it is to block. T: seconds up to the release */
 const TY = BP.SHOTS = { fade: { n: 'Fadeaway', g: .88, c: .5, b: .32 }, float: { n: 'Floater', g: 1.2, c: .5, b: .25, T: .42, arc: .95 }, hk: { n: 'Hook', g: 1.2, c: .4, b: .25, T: .54, arc: .4 } };
-/* need: dunk rating it takes, 0 to 1. air: seconds off the floor it takes. pts: how much power it's worth. hang: time on the rim. two: both hands */
+/* need: dunk rating it takes, 0 to 1. air: seconds off the floor it takes. pts: how much power it's worth. hang: time on the rim. two: both hands.
+   up: extra seconds he floats, so there's time to see it. lift: how much higher he goes. pull: he pulls himself up on the rim after, in metres */
 const DK = BP.DUNKS = {
   one:      { n: 'One-hand slam',    need: .28, air: 0,   pts: 0, hang: .22, w: 3 },
-  power:    { n: 'Two-hand slam',    need: .28, air: 0,   pts: 0, hang: .46, w: 3, two: 1 },
-  tomahawk: { n: 'Tomahawk',         need: .45, air: .40, pts: 3, hang: .30, w: 4 },
-  clutch:   { n: 'Double clutch',    need: .66, air: .44, pts: 6, hang: .34, w: 2, two: 1 },
-  cradle:   { n: 'Rock the cradle',  need: .70, air: .44, pts: 6, hang: .26, w: 2 },
-  reverse:  { n: 'Reverse slam',     need: .62, air: .44, pts: 5, hang: .34, w: 2, two: 1 },
-  windmill: { n: 'Windmill',         need: .76, air: .46, pts: 7, hang: .24, w: 3 },
-  spin360:  { n: '360',              need: .84, air: .50, pts: 9, hang: .26, w: 2 },
-  legs:     { n: 'Between the legs', need: .90, air: .52, pts: 11, hang: .28, w: 2 },
-  statue:   { n: 'The Statue',       need: .72, air: .46, pts: 6, hang: .26, w: 2 },
-  eagle:    { n: 'Spread eagle',     need: .74, air: .44, pts: 6, hang: .50, w: 2, two: 1 },
-  lean:     { n: 'From way out',     need: .74, air: .56, pts: 8, hang: .30, w: 0 },
+  power:    { n: 'Two-hand slam',    need: .28, air: 0,   pts: 0, hang: .58, w: 3, two: 1, pull: .20 },
+  tomahawk: { n: 'Tomahawk',         need: .45, air: .40, pts: 3, hang: .34, w: 4, up: .10, lift: .16 },
+  clutch:   { n: 'Double clutch',    need: .66, air: .44, pts: 6, hang: .46, w: 2, two: 1, up: .16, lift: .22 },
+  cradle:   { n: 'Rock the cradle',  need: .70, air: .44, pts: 6, hang: .30, w: 2, up: .18, lift: .24 },
+  reverse:  { n: 'Reverse slam',     need: .62, air: .44, pts: 5, hang: .46, w: 2, two: 1, up: .10, lift: .16 },
+  windmill: { n: 'Windmill',         need: .76, air: .46, pts: 7, hang: .30, w: 3, up: .20, lift: .28 },
+  spin360:  { n: '360',              need: .84, air: .50, pts: 9, hang: .32, w: 2, up: .20, lift: .30 },
+  legs:     { n: 'Between the legs', need: .90, air: .52, pts: 11, hang: .32, w: 2, up: .26, lift: .34 },
+  statue:   { n: 'The Statue',       need: .72, air: .46, pts: 6, hang: .30, w: 2, up: .16, lift: .24 },
+  eagle:    { n: 'Spread eagle',     need: .74, air: .44, pts: 6, hang: .66, w: 2, two: 1, up: .16, lift: .26, pull: .24 },
+  kick:     { n: 'Flying kick',      need: .64, air: .44, pts: 6, hang: .32, w: 3, up: .18, lift: .28 },
+  scorpion: { n: 'The Scorpion',     need: .72, air: .46, pts: 7, hang: .70, w: 2, two: 1, up: .20, lift: .32, pull: .26 },
+  blind:    { n: 'No look',          need: .74, air: .46, pts: 7, hang: .28, w: 2, up: .18, lift: .26 },
+  around:   { n: 'Around the back',  need: .80, air: .48, pts: 9, hang: .30, w: 2, up: .26, lift: .34 },
+  mill2:    { n: 'Double windmill',  need: .84, air: .48, pts: 10, hang: .32, w: 2, up: .32, lift: .42 },
+  spin720:  { n: '720',              need: .92, air: .50, pts: 13, hang: .34, w: 1.2, up: .36, lift: .48 },
+  eastbay:  { n: '360 between the legs', need: .92, air: .52, pts: 14, hang: .34, w: 1.2, up: .34, lift: .46 },
+  flip:     { n: 'Front flip',       need: .90, air: .50, pts: 14, hang: .74, w: 1, two: 1, up: .34, lift: .50, pull: .28 },
+  lean:     { n: 'From way out',     need: .74, air: .56, pts: 8, hang: .34, w: 0, up: .10, lift: .14 },
   soar:     { n: 'Take Flight',      need: 0,   air: 0,   pts: 0, hang: .30, w: 0 },
   stretch:  { n: 'Rubber Arms',      need: 0,   air: 0,   pts: 0, hang: .16, w: 0 }
 };
@@ -100,7 +109,7 @@ S.touch = function (p, ty, d) {
 S.pickDunk = function (p, air, base, open, two) {
   const dk = this.q(p, 'dnk') + (p.fire > 0 ? .08 : 0), L = []; if (this.has(p, 'big')) return 'power';
   if (base) return dk > .55 ? 'reverse' : 'power';
-  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && k !== 'clutch' && k !== 'eagle') continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? .5 + 1.4 * dk : 1) * (p.fav.includes(k) ? 4 : 1); L.push([k, w]); }
+  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && k !== 'clutch' && k !== 'eagle' && k !== 'scorpion') continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? (.5 + 1.4 * dk) * (open && p.run > .95 ? 1.7 : 1) : 1) * (p.fav.includes(k) ? 4 : 1); L.push([k, w]); }
   let n = this.r.f() * L.reduce((a, b) => a + b[1], 0); for (const [k, w] of L) if ((n -= w) <= 0) return k; return 'power';
 };
 S.finish = function (p, kind, o = {}) {
@@ -108,16 +117,16 @@ S.finish = function (p, kind, o = {}) {
   const s = dirOf(p.t), hx = this.hoop(p.t), d = this.hd(p), M = p.M, v0 = hyp(p.vx, p.vz), lay = kind === 'lay', oop = kind === 'oop', flying = M.fly && !lay, long = o.s === 'stretch' && M.long, reach = p.ht * 1.33 * M.size + M.leg;
   const phi = Math.atan2(p.z, (hx - p.x) * s), ux = (hx - p.x) / (d || 1), uz = -p.z / (d || 1), to = ux * p.vx + uz * p.vz, walk = o.run && d > o.run ? clamp((d - o.run) / Math.max(5.6, v0), .08, .5) : o.stand && d > 2.1 ? .10 + .13 * (d - 1.6) : 0, two = !walk && (to < 2.6 || M.size > 1.2), low = reach > K.HY + .15 && M.size < 1.2 ? .4 : 1, back = !oop && !long && kind !== 'bolt' && !flying && Math.abs(phi) > 1.12;         // coming along the baseline
   const under = (p.x - hx) * s > .3 && Math.abs(p.z) < 1.1, g = oop ? (o.y0 > .1 ? 0 : .11) : kind === 'bolt' ? 0 : flying || M.mag && o.s === 'soar' ? .1 : under ? .27 : o.run && walk ? walk + .06 : walk ? walk + .2 : o.stand ? .28 : two ? .20 : .15;       // the gather
-  const F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * (o.run && walk ? o.run : d), .42, .67) + (lay ? 0 : .06) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
+  let F = oop ? o.J + .11 - g : kind === 'bolt' ? .3 : clamp(.37 + .058 * (o.run && walk ? o.run : d), .42, .67) + (lay ? 0 : .06) + (flying ? .047 * d : 0) - (lay ? .03 : 0);                  // and the flight
   const open = !this.S[1 - p.t].some(q => !this.down(q) && (hyp(q.x - p.x, q.z - p.z) < 1.5 || hyp(q.x - hx, q.z) < 1.3));
   let st = o.s; if (o.euro) st = 'euro'; else if (lay) st = back ? 'rev' : st || 'lay'; else if (kind === 'bolt') st = this.r.pick(['tomahawk', 'power', 'windmill']); else if (flying) st = 'soar'; else if (long) st = 'stretch';
   else if (M.mag && o.s === 'soar') st = 'soar'; else if (o.stand) st = this.r.pick(['power', 'power', 'one']);
   else if (oop) st = this.q(p, 'dnk') > .6 && this.r.chance(.24) ? 'reverse' : this.r.chance(.5) ? 'power' : 'one'; else if (d > 4.1 && to > 5 && this.q(p, 'dnk') > .74 && this.r.chance(.7)) st = 'lean'; else st = this.pickDunk(p, F, back, open, two);
-  p.lastDk = st; const turn = st === 'reverse' || st === 'rev', B = DK[st];
+  p.lastDk = st; const turn = st === 'reverse' || st === 'rev', B = DK[st], trick = B && B.up && !oop && !long && !flying && kind !== 'bolt' && !(o.stand && !walk) ? open ? 1 : .55 : 0; if (trick) F += B.up * trick;                                  // a real trick needs room: he stays up there longer, and goes higher
   /* where his body is when it gets there. In front of the glass, and out the far side if he's going under */
   let e = clamp(phi, -1.75, 1.75); if (turn && back) e = -Math.sign(phi) * 1.3; const off = (lay ? turn ? .60 : .62 : .43) * (M.size > 1.2 ? 1.25 : 1), x1 = hx - s * Math.cos(e) * off, z1 = Math.sin(e) * off, a = Math.atan2(z1, x1 - hx);
   const D = long ? .40 + .02 * d : g + F, yh = long ? .05 : Math.max(low < 1 ? .12 : .24, K.HY + (lay ? -.15 : .17) - reach), y1 = long || lay ? yh : yh + (.20 + .44 * this.q(p, 'ver')) * (.55 + .5 * this.q(p, 'dnk')) * (low < 1 ? .75 : 1) * (o.stand && !walk ? .6 : 1);          // yh: how high he hangs. y1: how far over the rim he is when he throws it down
-  const q = this.set(p, 'fin', D + .62, { kind, style: st, D, g: long ? D : g, F, x0: p.x, z0: p.z, yh, vx: long ? p.vx * .3 : p.vx, vz: long ? p.vz * .3 : p.vz, x1, z1, a, y1, y0: o.y0 || 0, A: long ? 0 : flying ? Math.min(1, K.G * F * F / 8) : Math.min(.62, K.G * F * F / 8 * (lay ? .92 : 1)) * low,
+  const q = this.set(p, 'fin', D + .62, { kind, style: st, D, g: long ? D : g, F, x0: p.x, z0: p.z, yh, vx: long ? p.vx * .3 : p.vx, vz: long ? p.vz * .3 : p.vz, x1, z1, a, y1, y0: o.y0 || 0, A: long ? 0 : flying ? Math.min(1, K.G * F * F / 8) : (Math.min(.62, K.G * F * F / 8 * (lay ? .92 : 1)) + (trick ? B.lift * trick * (.6 + .5 * this.q(p, 'ver')) : 0)) * low, hw: trick ? 2 + 1.5 * B.lift : 2, pull: B && B.pull && low === 1 ? B.pull : 0,
     walk, stand: o.stand ? 1 : 0, f0: p.f, f1: turn ? a : Math.atan2(-z1, hx - x1), two: two ? 1 : 0, both: B && B.two ? 1 : 0, hang: B ? B.hang * (p.kg > 118 ? 1.25 : 1) : 0, pts: B ? B.pts : 0, lh: (Math.abs(p.z) > .45 ? p.z * s < 0 : p.hand < 0) ? 1 : 0, gb: o.gb, dud: o.dud, d0: d, val: o.val || 1, half: o.half, by: o.by, euro: o.euro });
   if (o.euro) { q.D = .72 + .035 * d; q.g = q.D * .46; q.F = q.D - q.g; q.d = q.D + .62; }
   if (!long) {                                                                                     // a push off the floor that ends up going exactly where the jump needs to go
@@ -144,7 +153,7 @@ S.tickFinish = function (p, dt) {
     else if (t < s.g) { const k = t * t / (2 * s.g); p.x = s.x0 + s.vx * t + (s.ax - s.vx) * k; p.z = s.z0 + s.vz * t + (s.az - s.vz) * k; }
     else { p.x = lerp(s.tx, s.x1, w); p.z = lerp(s.tz, s.z1, w); if (s.walk) p.vx = p.vz = 0; }
     if (s.euro) { const l = hyp(s.x1 - s.x0, s.z1 - s.z0) || 1, u = t / s.D, o = s.euro * .95 * Math.sin(u * 6.283) * (1 - .35 * u); p.x = clamp(p.x - (s.z1 - s.z0) / l * o, -K.L + .1, K.L - .1); p.z = clamp(p.z + (s.x1 - s.x0) / l * o, -K.W + .1, K.W - .1); }
-    if (s.style !== 'stretch') p.y = t < s.g ? 0 : Math.max(0, lerp(s.y0, s.y1, w) + s.A * 4 * w * (1 - w));
+    if (s.style !== 'stretch') p.y = t < s.g ? 0 : Math.max(0, lerp(s.y0, s.y1, w) + s.A * (1 - Math.abs(2 * w - 1) ** (s.hw || 2)));
     /* he turns the way he's going, and then the way he finishes */
     const go = s.style === 'stretch' ? s.f1 : Math.atan2(s.az, s.ax), turn = Math.abs(wrap(s.f1 - go)) > 1.2, h = s.f0 + wrap(go - s.f0) * ease(clamp(t / (s.g + .06))); p.f = wrap(h + wrap(s.f1 - h) * ease(turn ? clamp((w - .12) / .62) : clamp(w * 1.6)));
     const c = s.kind === 'lay' ? .56 : .64; if (s.kind !== 'oop' && !s.gb && !s.con && (s.style === 'stretch' ? t > s.D * .7 : w > c)) { s.con = 1; this.rimFight(p); }
@@ -154,7 +163,7 @@ S.tickFinish = function (p, dt) {
   if (!s.done) { s.done = 1; s.land = s.t; if (s.kind !== 'lay') { p.vy = 0; this.slam(p); } }
   /* a moment on the rim, then he lets go */
   if (s.land === undefined) s.land = s.t; const hang = s.slam ? s.hang : 0, free = s.t - s.land > hang;
-  if (!free && s.slam && s.yh !== undefined && s.style !== 'stretch') p.y = lerp(s.y1, s.yh, ease(clamp((s.t - s.land) / .17)));                      // down onto the rim
+  if (!free && s.slam && s.yh !== undefined && s.style !== 'stretch') { const q = s.t - s.land, k = clamp((q - .20) / Math.max(.1, hang - .24)); p.y = lerp(s.y1, s.yh, ease(clamp(q / .17))) + (s.pull || 0) * Math.sin(k * Math.PI) ** 2; }                      // down onto the rim
   if (free) { if (!s.let) { s.let = 1; if (s.slam) { p.vx = -Math.cos(p.f) * .5; p.vz = -Math.sin(p.f) * .5; } } p.vy -= K.G * dt; p.y += p.vy * dt; if (p.y > 0) { p.x += p.vx * dt; p.z += p.vz * dt; } }
   if (p.y <= 0 && (s.style !== 'stretch' || s.t - s.land > hang + .2)) { p.y = 0; p.vy = 0; this.set(p, 'free', 0); if (s.slam && this.ph === 'dead' && (s.pts > 4 || s.kind === 'oop' || s.kind === 'put')) p.stuck = Math.max(p.stuck, .5); if (Math.abs(p.x) > K.HX - .2) p.x -= Math.sign(p.x) * .1; }
   else if (p.y <= 0) { p.y = p.vy = 0; }
