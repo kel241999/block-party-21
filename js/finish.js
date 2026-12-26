@@ -24,11 +24,11 @@ const DK = BP.DUNKS = {
   kick:     { n: 'Flying kick',      need: .64, air: .44, pts: 6, hang: .32, w: 3, up: .18, lift: .28 },
   scorpion: { n: 'The Scorpion',     need: .72, air: .46, pts: 7, hang: .70, w: 2, two: 1, up: .20, lift: .32, pull: .26 },
   blind:    { n: 'No look',          need: .74, air: .46, pts: 7, hang: .28, w: 2, up: .18, lift: .26 },
-  around:   { n: 'Around the back',  need: .80, air: .48, pts: 9, hang: .30, w: 2, up: .26, lift: .34 },
-  mill2:    { n: 'Double windmill',  need: .84, air: .48, pts: 10, hang: .32, w: 2, up: .32, lift: .42 },
-  spin720:  { n: '720',              need: .92, air: .50, pts: 13, hang: .34, w: 1.2, up: .36, lift: .48 },
-  eastbay:  { n: '360 between the legs', need: .92, air: .52, pts: 14, hang: .34, w: 1.2, up: .34, lift: .46 },
-  flip:     { n: 'Front flip',       need: .90, air: .50, pts: 14, hang: .74, w: 1, two: 1, up: .34, lift: .50, pull: .28 },
+  around:   { n: 'Around the back',  need: .78, air: .46, pts: 9, hang: .30, w: 3, up: .26, lift: .34 },
+  mill2:    { n: 'Double windmill',  need: .80, air: .46, pts: 10, hang: .32, w: 3, up: .32, lift: .42 },
+  spin720:  { n: '720',              need: .84, air: .48, pts: 13, hang: .34, w: 3, up: .36, lift: .48 },
+  eastbay:  { n: '360 between the legs', need: .85, air: .48, pts: 14, hang: .34, w: 3, up: .34, lift: .46 },
+  flip:     { n: 'Front flip',       need: .84, air: .48, pts: 14, hang: .74, w: 2.4, two: 1, up: .34, lift: .50, pull: .28 },
   lean:     { n: 'From way out',     need: .74, air: .56, pts: 8, hang: .34, w: 0, up: .10, lift: .14 },
   soar:     { n: 'Take Flight',      need: 0,   air: 0,   pts: 0, hang: .30, w: 0 },
   stretch:  { n: 'Rubber Arms',      need: 0,   air: 0,   pts: 0, hang: .16, w: 0 }
@@ -109,7 +109,7 @@ S.touch = function (p, ty, d) {
 S.pickDunk = function (p, air, base, open, two) {
   const dk = this.q(p, 'dnk') + (p.fire > 0 ? .08 : 0), L = []; if (this.has(p, 'big')) return 'power';
   if (base) return dk > .55 ? 'reverse' : 'power';
-  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && k !== 'clutch' && k !== 'eagle' && k !== 'scorpion') continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? (.5 + 1.4 * dk) * (open && p.run > .95 ? 1.7 : 1) : 1) * (p.fav.includes(k) ? 4 : 1); L.push([k, w]); }
+  for (const k in DK) { const o = DK[k]; if (!o.w || dk < o.need || air < o.air || o.pts > 7 && !open || two && o.pts > 5 && !['clutch', 'eagle', 'scorpion', 'flip'].includes(k)) continue; const w = o.w * (k === p.lastDk ? .12 : 1) * (o.pts > 4 ? (.5 + 1.4 * dk) * (open && p.run > .95 ? 1.7 : 1) : 1) * (p.fav.includes(k) ? 4 : 1); L.push([k, w]); }
   let n = this.r.f() * L.reduce((a, b) => a + b[1], 0); for (const [k, w] of L) if ((n -= w) <= 0) return k; return 'power';
 };
 S.finish = function (p, kind, o = {}) {
